@@ -132,6 +132,7 @@ export function detectImageProtocol() {
   if (
     termProgram === "ghostty" ||
     termProgram === "herdr" ||
+    termProgram === "rex" ||
     term === "xterm-ghostty" ||
     term === "xterm-kitty"
   ) {
