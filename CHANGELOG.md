@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.9.2] - 2026-12-05
+
+### Changed
+- YouTube playlists download in yolo mode automatically, skipping the folder and per-track prompts
+
+### Fixed
+- YouTube URLs with both a video and a playlist (`watch?v=X&list=Y`, `youtu.be/X?list=Y`) now download the whole playlist instead of only the video
+
 ## [1.9.1] - 2026-12-05
 
 ### Added
