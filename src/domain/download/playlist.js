@@ -1,64 +1,89 @@
+import path from "path";
+import chalk from "chalk";
 import { logger } from "../../utils/logger.js";
-import { downloadTrack } from "./track.js";
+import { app } from "../../config/index.js";
+import { downloadTrack, OUTCOME } from "./track.js";
 import { QuotaExceededError } from "../errors.js";
 
-const DOWNLOAD_OUTCOME = {
-  SUCCESS: "SUCCESS",
-};
+const INDENT = "  ";
 
-/**
- * Setup handler for Ctrl+C (SIGINT) interrupts
- */
-function setupInterruptHandler() {
-  process.on("SIGINT", () => {
-    logger.info("\nCaught interrupt signal (Ctrl+C), cleaning up...");
-    process.exit(130);
-  });
+function createStats() {
+  return { downloaded: 0, skipped: 0, failed: [] };
 }
 
-/**
- * Process a single track: download and tag
- */
-async function processTrack({ track, playlist, tagOptions, downloadOptions }) {
-  const result = await downloadTrack({
-    playlist,
-    track,
-    tagOptions,
-    downloadOptions,
-  });
-
-  if (result.outcome === DOWNLOAD_OUTCOME.SUCCESS) {
-    logger.info(`Downloaded ${track.fullTitle}`);
-    return true;
+function printSummary({ downloaded, skipped, failed }) {
+  logger.newLine();
+  logger.success(
+    `Done: ${downloaded} downloaded, ${skipped} skipped, ${failed.length} failed`
+  );
+  for (const { title, reason } of failed) {
+    logger.info(`${INDENT}${chalk.red("✖")} ${title} — ${reason}`);
   }
+}
 
-  logger.info(`Failed to download ${track.fullTitle}`);
-  return false;
+function exitInterrupted(stats) {
+  logger.info("\nDownload interrupted by user (Ctrl+C)");
+  printSummary(stats);
+  process.exit(130);
+}
+
+function setupInterruptHandler(stats) {
+  process.on("SIGINT", () => exitInterrupted(stats));
+}
+
+function recordResult(stats, result, track) {
+  const title = result.title ?? track.fullTitle;
+
+  switch (result.outcome) {
+    case OUTCOME.SUCCESS:
+      stats.downloaded += 1;
+      return { symbol: chalk.green("✔"), title, text: "Downloaded · tagged" };
+    case OUTCOME.SKIPPED:
+      stats.skipped += 1;
+      return { symbol: chalk.yellow("↷"), title, text: "Already exists · tagged", suffix: "(exists)" };
+    default: {
+      const reason = result.reason ?? result.outcome;
+      stats.failed.push({ title, reason });
+      return { symbol: chalk.red("✖"), title, text: reason, suffix: `— ${reason}` };
+    }
+  }
+}
+
+function printTrackResult({ symbol, title, text, suffix }, { prefix, yolo }) {
+  if (yolo) {
+    logger.info(`${prefix} ${symbol} ${title}${suffix ? ` ${suffix}` : ""}`);
+  } else {
+    logger.info(`${INDENT}${symbol} ${text}`);
+  }
 }
 
 export async function downloadTrackList({ playlist, options = {} }) {
-  setupInterruptHandler();
+  const stats = createStats();
+  setupInterruptHandler(stats);
 
   const { tracks } = playlist;
   const total = tracks.length;
+  const folder = path.join(app.FOLDERS.DOWNLOADS, playlist.folderName);
 
   logger.newLine();
   logger.start(
-    `Downloading ${total} tracks (folder="${playlist.folderName}")...`
+    `${playlist.name || playlist.folderName} · ${total} ${total === 1 ? "track" : "tracks"} → ${folder}`
   );
 
   let count = 0;
 
   for (const track of tracks) {
-    logger.newLine();
-
     if (!track) {
-      logger.info("Track is undefined");
+      logger.debug("Track is undefined");
       continue;
     }
 
     count += 1;
-    logger.info(`Downloading ${count}/${total} ${track.fullTitle}`);
+    const prefix = `[${count}/${total}]`;
+    if (!options.yolo) {
+      logger.newLine();
+      logger.info(chalk.bold(`${prefix} ${track.fullTitle}`));
+    }
 
     const tagOptions = {
       title: track.fullTitle,
@@ -67,30 +92,37 @@ export async function downloadTrackList({ playlist, options = {} }) {
     };
 
     try {
-      await processTrack({
-        track,
+      const result = await downloadTrack({
         playlist,
+        track,
         tagOptions,
         downloadOptions: { ...options, singleTrack: total === 1 },
       });
+      printTrackResult(recordResult(stats, result, track), {
+        prefix,
+        yolo: options.yolo,
+      });
     } catch (err) {
-      // Check if error is due to SIGINT (Ctrl+C) - exit entirely
       if (err.signal === "SIGINT") {
-        logger.info("\nDownload interrupted by user (Ctrl+C)");
-        process.exit(130); // Standard exit code for SIGINT
+        exitInterrupted(stats);
       }
 
       if (err instanceof QuotaExceededError) {
-        logger.error(
-          "Error occurred while searching YouTube: Request failed with status code 403."
-        );
-        logger.error("Youtube daily quota exceeded. Try again tomorrow!");
+        printSummary(stats);
+        logger.error("YouTube daily quota exceeded. Try again tomorrow!");
         process.exit(1);
       }
 
-      logger.error(err);
+      logger.debug(err.stack || err.message);
+      const reason = String(err.message || err).split("\n")[0];
+      stats.failed.push({ title: track.fullTitle, reason });
+      printTrackResult(
+        { symbol: chalk.red("✖"), title: track.fullTitle, text: reason, suffix: `— ${reason}` },
+        { prefix, yolo: options.yolo }
+      );
     }
   }
 
+  printSummary(stats);
   process.exit();
 }

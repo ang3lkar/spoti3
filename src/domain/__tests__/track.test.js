@@ -1,10 +1,7 @@
 import { describe, it, beforeEach, mock } from "node:test";
 import assert from "node:assert";
-import {
-  getFinalFullTitle,
-  promptForTrackMetadata,
-  remembered,
-} from "../download/track.js";
+import { getFinalFullTitle } from "../download/track.js";
+import { promptForTrackMetadata, remembered } from "../download/prompt.js";
 import { logger } from "../../utils/logger.js";
 
 function ytTrack(fullTitle, artist, title) {

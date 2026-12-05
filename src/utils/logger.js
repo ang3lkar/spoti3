@@ -4,52 +4,53 @@ import { app } from "../config/index.js";
 
 const { LEVELS } = app.LOGGING;
 
-const LEVEL = process.env.LOG_LEVEL || "debug";
+const LEVEL = process.env.LOG_LEVEL || "info";
 
-const baseLogger = createConsola({
-  level: LEVELS[LEVEL],
-  fancy: true,
-  formatOptions: {
-    columns: 80,
-    colors: false,
-    compact: false,
-    date: false,
-  },
-});
+const promptConsola = createConsola({ fancy: true });
 
-/** Just a simple wrapper to enforce colors */
+let level = LEVELS[LEVEL] ?? LEVELS.info;
+
+const enabled = (name) => level >= LEVELS[name];
+
 class Logger {
   newLine() {
-    process.stdout.write("\n");
+    if (enabled("info")) console.log();
   }
 
   start(message) {
-    baseLogger.start(message);
+    if (enabled("info")) console.log(`◐ ${message}`);
   }
 
-  box(message) {
-    process.stdout.write("\n");
-    baseLogger.box(message);
+  success(message) {
+    if (enabled("info")) console.log(`${chalk.green("✔")} ${message}`);
   }
 
   prompt(message, options) {
-    return baseLogger.prompt(message, options);
+    return promptConsola.prompt(message, options);
   }
 
   debug(message) {
-    baseLogger.debug(chalk.gray.italic(message));
+    if (enabled("debug")) console.log(chalk.dim(message));
   }
 
   warn(message) {
-    baseLogger.warn(chalk.yellow(message));
+    if (enabled("warn")) console.warn(chalk.yellow(message));
   }
 
   info(message) {
-    baseLogger.info(message);
+    if (enabled("info")) console.log(message);
   }
 
   error(message) {
-    baseLogger.error(chalk.red(message));
+    if (enabled("error")) console.error(chalk.red(message));
+  }
+
+  setVerbose() {
+    level = LEVELS.debug;
+  }
+
+  isVerbose() {
+    return level >= LEVELS.debug;
   }
 }
 
@@ -61,7 +62,11 @@ const regularLogger = new Logger();
 class NoOpLogger {
   newLine() {}
   start() {}
-  box() {}
+  success() {}
+  setVerbose() {}
+  isVerbose() {
+    return false;
+  }
   prompt() {}
   debug() {}
   warn() {}
