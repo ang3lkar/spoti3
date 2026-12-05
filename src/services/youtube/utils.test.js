@@ -37,6 +37,30 @@ describe("youtube.js utilities", () => {
       });
     });
 
+    it("should prefer playlist over video when both are present", () => {
+      const url = "https://www.youtube.com/watch?v=abc&list=PLxyz";
+      assert.deepStrictEqual(extractYouTubeId(url), {
+        type: "playlist",
+        value: "PLxyz",
+      });
+    });
+
+    it("should extract playlist from short URL with list param", () => {
+      const url = "https://youtu.be/abc?list=PLxyz";
+      assert.deepStrictEqual(extractYouTubeId(url), {
+        type: "playlist",
+        value: "PLxyz",
+      });
+    });
+
+    it("should still return video for watch URL without list", () => {
+      const url = "https://www.youtube.com/watch?v=abc";
+      assert.deepStrictEqual(extractYouTubeId(url), {
+        type: "video",
+        value: "abc",
+      });
+    });
+
     it("should extract channel ID from valid URL", () => {
       const url = "https://www.youtube.com/channel/UC1234567890";
       const result = extractYouTubeId(url);

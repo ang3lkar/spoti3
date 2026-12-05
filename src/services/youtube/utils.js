@@ -21,21 +21,20 @@ export function extractYouTubeId(url) {
   const v = queryParams.get("v");
   const channel = queryParams.get("channel");
 
-  // also check short-url form
+  if (list) {
+    logger.debug(`Extracted YouTube playlist ID: ${list}`);
+    return { type: "playlist", value: list };
+  }
+
   if (parsedUrl.host.includes("youtu.be")) {
     const value = parsedUrl.pathname.split("/")[1];
     logger.debug(`Extracted YouTube video ID: ${value}`);
-    return { type: "video", value: parsedUrl.pathname.split("/")[1] };
+    return { type: "video", value };
   }
 
   if (v) {
     logger.debug(`Extracted YouTube video ID: ${v}`);
     return { type: "video", value: v };
-  }
-
-  if (list) {
-    logger.debug(`Extracted YouTube playlist ID: ${list}`);
-    return { type: "playlist", value: list };
   }
 
   if (channel) {
