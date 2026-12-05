@@ -1,5 +1,19 @@
 # Changelog
 
+## [1.9.1] - 2026-12-05
+
+### Added
+- `-v, --verbose` flag for `mp3`: shows debug logs and raw yt-dlp output
+- yt-dlp download progress shown as a single line updated in place
+- End-of-run summary with downloaded, skipped and failed counts, listing failed tracks with the reason; also shown on Ctrl+C and when the YouTube quota is exceeded
+- Thumbnail preview in the interactive prompt now works in Rex (Kitty graphics protocol)
+
+### Changed
+- Default log level is now `info` instead of `debug`, hiding internal API and lookup messages
+- Log lines no longer carry level badges or icons
+- Each track shows a `[n/total]` header with an indented result line; with `--yolo`, one line per track
+- Prompt labels no longer show `(source: youtube)`; Spotify-sourced matches are marked `· from Spotify`
+
 ## [1.9.0] - 2026-10-15
 
 ### Added
