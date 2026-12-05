@@ -4,6 +4,7 @@ import { downloadTrackList } from "./download/playlist.js";
 import { fetchPlaylist } from "../services/index.js";
 import { createDownloadFolder } from "../utils/file.js";
 import { validateUrl } from "../utils/validation.js";
+import { extractYouTubeId } from "../services/youtube/utils.js";
 
 async function confirmFolderName(suggested) {
   if (!logger.prompt || typeof logger.prompt !== "function") {
@@ -20,9 +21,12 @@ async function confirmFolderName(suggested) {
   }
 }
 
-export async function run({ url, options = {} }) {
+export async function run({ url, options: cliOptions = {} }) {
   try {
     const { value, source } = validateUrl(url);
+    const isYouTubePlaylist =
+      source === "youtube" && extractYouTubeId(value).type === "playlist";
+    const options = isYouTubePlaylist ? { ...cliOptions, yolo: true } : cliOptions;
 
     const playlist = await fetchPlaylist(value, {
       source,
