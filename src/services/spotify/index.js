@@ -1,5 +1,4 @@
 import * as spotifyApi from "../../api/spotify/index.js";
-import { logger } from "../../utils/logger.js";
 import { getArtists } from "./utils.js";
 import { getOrdinalString, greekToLatin } from "../../utils/basic.js";
 import { extractSpotifyId } from "./utils.js";

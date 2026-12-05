@@ -50,7 +50,11 @@ program
   )
   .option("-f, --force", "force download of all tracks")
   .option("-y, --yolo", "skip interactive prompts and accept calculated tags")
+  .option("-v, --verbose", "show debug logs and raw yt-dlp output")
   .action(async (url, options) => {
+    if (options.verbose) {
+      logger.setVerbose();
+    }
     try {
       await run({ url, options });
     } catch (err) {

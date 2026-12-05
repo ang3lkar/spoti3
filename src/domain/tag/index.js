@@ -12,7 +12,6 @@ export function setTags(file, tags = {}) {
   try {
     const { title, artist, ordinal, album, artBytes } = tags;
 
-    logger.newLine();
     logger.debug(
       `Setting tags: (title=${title}, artist=${artist}, ordinal=${ordinal}, album=${album})`
     );
@@ -56,14 +55,12 @@ export function setTags(file, tags = {}) {
 
     mp3tag.save();
 
-    logger.info(`Set tags successfully`);
-
     // Handle error if there's any
     if (mp3tag.error !== "") throw new Error(mp3tag.error);
 
     fs.writeFileSync(file, mp3tag.buffer);
   } catch (err) {
-    logger.error(err);
+    logger.debug(err.stack);
     throw new Error(`Failed to set tags for ${file}: ${err.message}`);
   }
 }

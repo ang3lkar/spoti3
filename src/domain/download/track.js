@@ -1,14 +1,10 @@
 import fs from "fs";
 import path from "path";
-import { logger, callSilently, isPromptCancelled } from "../../utils/logger.js";
+import { logger, callSilently } from "../../utils/logger.js";
 import { app } from "../../config/index.js";
 import { QuotaExceededError } from "../errors.js";
 import { searchYouTube } from "../../api/youtube/index.js";
-import {
-  downloadImageToMemory,
-  displayImageInTerminal,
-  greekToLatin,
-} from "../../utils/basic.js";
+import { downloadImageToMemory, greekToLatin } from "../../utils/basic.js";
 import { mp3 } from "../convert/index.js";
 import { setTags } from "../tag/index.js";
 import { getFileName, sanitizeFilename } from "../../utils/file.js";
@@ -19,27 +15,21 @@ import {
 import { getYouTubeTrackImageUrl } from "../../services/youtube/utils.js";
 import { getRepoRoot } from "../../utils/repo.js";
 import { cropToSquare } from "../../utils/image.js";
+import { TAG_SOURCE, isYouTubeTrack, promptForTrackMetadata } from "./prompt.js";
 
 const { DOWNLOADS } = app.FOLDERS;
 
 const downloadsDir = path.join(getRepoRoot(), DOWNLOADS);
 
-// Constants
-const TAG_SOURCE = {
-  YOUTUBE: "youtube",
-  SPOTIFY: "spotify",
+export const OUTCOME = {
+  SUCCESS: "SUCCESS",
+  SKIPPED: "SKIPPED",
+  NO_VIDEO_FOUND: "NO_VIDEO_FOUND",
+  DOWNLOAD_ERROR: "DOWNLOAD_ERROR",
+  MISSING_TRACK: "MISSING_TRACK",
 };
 
-export const remembered = { artist: null, thumbnail: null, thumbnailBytes: null };
-
 // Helpers
-
-/**
- * Check if the track is from YouTube (has videoId)
- */
-function isYouTubeTrack(track) {
-  return Boolean(track?.videoId);
-}
 
 /**
  * Get the full file path for a track
@@ -72,155 +62,6 @@ function getTrackMetadata(track) {
     artist: greekToLatin(track.artists.map((a) => a.name).join(" & ")),
     tagSource: TAG_SOURCE.SPOTIFY,
   };
-}
-
-async function prompt(message, options) {
-  try {
-    const result = await logger.prompt(message, options);
-    if (isPromptCancelled(result)) {
-      process.exit(130);
-    }
-    return result;
-  } catch {
-    process.exit(130);
-  }
-}
-
-function selectOptions(all, singleTrack) {
-  return all
-    .filter(({ remember }) => !(singleTrack && remember))
-    .map(({ label, value }) => ({ label, value }));
-}
-
-export async function promptForTrackMetadata(track, metadata, artBytes, options = {}) {
-  let { artist, title } = metadata;
-  const { tagSource } = metadata;
-  const { singleTrack } = options;
-
-  if (
-    !isYouTubeTrack(track) ||
-    !logger.prompt ||
-    typeof logger.prompt !== "function" ||
-    options.yolo
-  ) {
-    return { artist, title, artBytes };
-  }
-
-  // Artist — skip prompt if already remembered from a previous track
-  if (remembered.artist !== null) {
-    artist = remembered.artist;
-  } else {
-    const choice = await prompt(
-      `Artist (source: ${tagSource}): "${artist}"`,
-      {
-        type: "select",
-        options: selectOptions(
-          [
-            { label: "Accept", value: "accept" },
-            { label: "Accept and remember for next tracks", value: "remember", remember: true },
-            { label: "Edit...", value: "edit" },
-          ],
-          singleTrack
-        ),
-      }
-    );
-
-    if (choice === "remember") {
-      remembered.artist = artist;
-    } else if (choice === "edit") {
-      const edited = await prompt("Artist", { initial: artist });
-      if (edited && edited.trim().length > 0) {
-        artist = edited.trim();
-      }
-      if (
-        !singleTrack &&
-        (await prompt(`Remember "${artist}" for next tracks?`, {
-          type: "confirm",
-          initial: false,
-        }))
-      ) {
-        remembered.artist = artist;
-      }
-    }
-  }
-
-  // Title
-  const confirmedTitle = await prompt(`Title (source: ${tagSource})`, {
-    placeholder: "Not sure",
-    initial: title,
-  });
-  if (confirmedTitle && confirmedTitle.trim().length > 0) {
-    title = confirmedTitle.trim();
-  }
-
-  // Thumbnail
-  if (artBytes && artBytes.length > 0) {
-    if (remembered.thumbnailBytes !== null) {
-      artBytes = remembered.thumbnailBytes;
-    } else if (remembered.thumbnail !== null) {
-      if (!remembered.thumbnail) {
-        artBytes = null;
-      }
-    } else {
-      logger.newLine();
-      const imageDisplayed = await displayImageInTerminal(artBytes);
-      if (!imageDisplayed) {
-        logger.info("Thumbnail preview not available (use iTerm2/Kitty/Ghostty/WezTerm)");
-      }
-      const thumbnailPromptText = track.thumbnails
-        ? `Thumbnail (source: ${tagSource})`
-        : null;
-      const choice = await prompt(thumbnailPromptText, {
-        type: "select",
-        options: selectOptions(
-          [
-            { label: "Accept", value: "accept" },
-            { label: "Accept and remember for next tracks", value: "accept-remember", remember: true },
-            { label: "Skip", value: "skip" },
-            { label: "Skip and remember for next tracks", value: "skip-remember", remember: true },
-            { label: "Custom URL...", value: "custom" },
-          ],
-          singleTrack
-        ),
-      });
-
-      if (choice === "skip" || choice === "skip-remember") {
-        artBytes = null;
-        logger.info("Thumbnail skipped");
-      } else if (choice === "custom") {
-        const customUrl = await prompt("Thumbnail URL", { initial: "" });
-        if (customUrl && customUrl.trim().length > 0) {
-          try {
-            const buffer = await downloadImageToMemory(customUrl.trim());
-            artBytes = new Uint8Array(buffer);
-            if (!singleTrack) {
-              const customChoice = await prompt("Use this thumbnail?", {
-                type: "select",
-                options: [
-                  { label: "Accept", value: "accept" },
-                  { label: "Accept and remember for next tracks", value: "remember" },
-                ],
-              });
-              if (customChoice === "remember") {
-                remembered.thumbnailBytes = artBytes;
-              }
-            }
-          } catch (err) {
-            logger.error(`Failed to download thumbnail: ${err.message}`);
-            artBytes = null;
-          }
-        }
-      }
-
-      if (choice === "accept-remember") {
-        remembered.thumbnail = true;
-      } else if (choice === "skip-remember") {
-        remembered.thumbnail = false;
-      }
-    }
-  }
-
-  return { artist, title, artBytes };
 }
 
 /**
@@ -274,8 +115,7 @@ async function resolveVideoId(track, playlist) {
 
 export async function downloadTrack({ playlist, track, tagOptions, downloadOptions }) {
   if (!track) {
-    logger.error("Missing track");
-    return { outcome: "MISSING_TRACK" };
+    return { outcome: OUTCOME.MISSING_TRACK, reason: "missing track" };
   }
 
   const playlistFolder = getPlaylistFolder(playlist);
@@ -295,22 +135,33 @@ export async function downloadTrack({ playlist, track, tagOptions, downloadOptio
     playlistFolder,
     `${sanitizeFilename(finalFullTitle)}.mp3`
   );
+  const alreadyExisted =
+    fs.existsSync(finalFilename) && !downloadOptions?.force;
 
-  if (!fs.existsSync(finalFilename) || downloadOptions?.force) {
+  if (!alreadyExisted) {
     try {
       const videoId = await resolveVideoId(track, playlist);
       if (!videoId) {
-        logger.error(`No video found for ${getSearchTerm(track, playlist)}`);
-        return { outcome: "NO_VIDEO_FOUND" };
+        logger.debug(`No video found for ${getSearchTerm(track, playlist)}`);
+        return {
+          outcome: OUTCOME.NO_VIDEO_FOUND,
+          title: finalFullTitle,
+          reason: "no YouTube match",
+        };
       }
-      mp3(sanitizeFilename(finalFullTitle), videoId, { cwd: playlistFolder });
+      await mp3(sanitizeFilename(finalFullTitle), videoId, { cwd: playlistFolder });
       logger.debug(`Downloaded ${getFileName(finalFilename)}`);
     } catch (err) {
-      if (err instanceof QuotaExceededError) {
+      if (err instanceof QuotaExceededError || err.signal === "SIGINT") {
         throw err;
       }
-      logger.error(err);
-      return { outcome: "DOWNLOAD_ERROR", error: err };
+      logger.debug(err.stack || err.message);
+      return {
+        outcome: OUTCOME.DOWNLOAD_ERROR,
+        title: finalFullTitle,
+        error: err,
+        reason: err.message.split("\n")[0],
+      };
     }
   }
 
@@ -321,7 +172,20 @@ export async function downloadTrack({ playlist, track, tagOptions, downloadOptio
     artist: confirmed.artist,
     artBytes: confirmed.artBytes,
   };
-  callSilently(setTags, finalFilename, finalTagOptions);
+  try {
+    callSilently(setTags, finalFilename, finalTagOptions);
+  } catch (err) {
+    return {
+      outcome: OUTCOME.DOWNLOAD_ERROR,
+      title: finalFullTitle,
+      error: err,
+      reason: err.message.split("\n")[0],
+    };
+  }
 
-  return { outcome: "SUCCESS", mp3File: finalFilename };
+  return {
+    outcome: alreadyExisted ? OUTCOME.SKIPPED : OUTCOME.SUCCESS,
+    title: finalFullTitle,
+    mp3File: finalFilename,
+  };
 }
