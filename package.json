@@ -2,8 +2,15 @@
   "name": "spoti3",
   "version": "1.9.2",
   "description": "A simple CLI tool to download songs from Spotify playlists to MP3 format using YouTube",
-  "main": "index.js",
   "type": "module",
+  "files": [
+    "src",
+    "!**/__tests__/**",
+    "!**/*.test.js",
+    "README.md",
+    "LICENSE",
+    "config.env.sample"
+  ],
   "bin": {
     "spoti3": "./src/cli/index.js"
   },

@@ -3,14 +3,10 @@ import path from "path";
 import { titleToFriendlyName } from "../utils/basic.js";
 import { app } from "../config/index.js";
 import { logger } from "../utils/logger.js";
-import { getRepoRoot } from "../utils/repo.js";
-
-const { PLAYLISTS } = app.FOLDERS;
 
 export function getPlaylistFileName(playlist) {
   return path.join(
-    getRepoRoot(),
-    PLAYLISTS,
+    app.getPlaylistsDir(),
     `${titleToFriendlyName(playlist)}.txt`
   );
 }
@@ -44,10 +40,7 @@ export async function saveToFile({ playlist, options }) {
       fs.rmSync(filename, { force: true });
     }
 
-    const playlistsFolder = path.join(getRepoRoot(), PLAYLISTS);
-    if (!fs.existsSync(playlistsFolder)) {
-      fs.mkdirSync(playlistsFolder);
-    }
+    fs.mkdirSync(app.getPlaylistsDir(), { recursive: true });
 
     saveToTextFileSync(playlist.tracks, filename);
 

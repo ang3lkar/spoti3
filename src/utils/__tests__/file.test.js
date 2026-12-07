@@ -4,27 +4,38 @@ import fs from 'fs';
 import path from 'path';
 import { createDownloadFolder, getFileName, sanitizeFilename } from '../file.js';
 import { app } from '../../config/index.js';
-import { getRepoRoot } from '../repo.js';
+import os from 'os';
 
 describe('file.js utilities', () => {
   describe('createDownloadFolder', () => {
     it('should create folder structure correctly', () => {
       const testFolderName = 'test-folder';
-      const expectedPath = path.join(getRepoRoot(), app.FOLDERS.DOWNLOADS, testFolderName);
+      const baseDir = fs.mkdtempSync(path.join(os.tmpdir(), 'spoti3-downloads-'));
+      const previous = process.env.DOWNLOADS_DIR;
+      process.env.DOWNLOADS_DIR = baseDir;
+      const expectedPath = path.join(app.getDownloadsDir(), testFolderName);
 
-      // Clean up if test folder exists from previous runs
-      if (fs.existsSync(expectedPath)) {
-        fs.rmdirSync(expectedPath);
+      try {
+        createDownloadFolder(testFolderName);
+        assert.strictEqual(expectedPath, path.join(baseDir, testFolderName));
+
+        assert.ok(fs.existsSync(expectedPath), 'Folder should be created');
+        assert.ok(fs.statSync(expectedPath).isDirectory(), 'Created path should be a directory');
+      } finally {
+        if (previous === undefined) delete process.env.DOWNLOADS_DIR;
+        else process.env.DOWNLOADS_DIR = previous;
+        fs.rmSync(baseDir, { recursive: true, force: true });
       }
+    });
 
-      createDownloadFolder(testFolderName);
-
-      // Verify folder was created
-      assert.ok(fs.existsSync(expectedPath), 'Folder should be created');
-      assert.ok(fs.statSync(expectedPath).isDirectory(), 'Created path should be a directory');
-
-      // Clean up
-      fs.rmdirSync(expectedPath);
+    it('should default to ./downloads in the current folder', () => {
+      const previous = process.env.DOWNLOADS_DIR;
+      delete process.env.DOWNLOADS_DIR;
+      try {
+        assert.strictEqual(app.getDownloadsDir(), path.resolve(process.cwd(), 'downloads'));
+      } finally {
+        if (previous !== undefined) process.env.DOWNLOADS_DIR = previous;
+      }
     });
   });
 

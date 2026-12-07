@@ -63,7 +63,7 @@ export async function downloadTrackList({ playlist, options = {} }) {
 
   const { tracks } = playlist;
   const total = tracks.length;
-  const folder = path.join(app.FOLDERS.DOWNLOADS, playlist.folderName);
+  const folder = path.join(app.getDownloadsDir(), playlist.folderName);
 
   logger.newLine();
   logger.start(
