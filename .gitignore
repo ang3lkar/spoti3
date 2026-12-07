@@ -141,3 +141,6 @@ dist
 
 .cursor/mcp.json
 
+
+# Local spoti3 config
+.spoti3.env

@@ -1,5 +1,6 @@
 #!/usr/bin/env node
-import "dotenv/config";
+import "../config/env.js";
+import fs from "fs";
 import { Command } from "commander";
 import { run } from "../domain/index.js";
 import { latinizeDirectory } from "../domain/latinize/index.js";
@@ -8,12 +9,16 @@ import { fetchPlaylist } from "../services/index.js";
 import { logger } from "../utils/logger.js";
 import { validateUrl } from "../utils/validation.js";
 
+const { version } = JSON.parse(
+  fs.readFileSync(new URL("../../package.json", import.meta.url), "utf8")
+);
+
 const program = new Command();
 
 program
   .name("spoti3")
   .description("CLI to download music from YouTube")
-  .version("0.0.0");
+  .version(version);
 
 program
   .command("import")

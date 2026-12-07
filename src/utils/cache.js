@@ -1,9 +1,9 @@
 import fs from "fs";
 import path from "path";
 import crypto from "crypto";
-import { getRepoRoot } from "./repo.js";
+import { getCacheDir } from "../config/env.js";
 
-const CACHE_DIR = path.join(getRepoRoot(), ".cache");
+const CACHE_DIR = getCacheDir();
 
 /**
  * Ensure the cache directory exists
