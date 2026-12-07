@@ -37,15 +37,40 @@ cd spoti3
 npm install
 ```
 
+### Global Install
+
+From the cloned repository, install the `spoti3` command globally:
+
+```bash
+npm install -g .   # or: npm link  (symlinks, handy while developing)
+spoti3 mp3 <url>
+```
+
 ## ⚙️ Configuration
 
-Create a `.env` file in the project root:
+Put your keys in a global config file at `~/.config/spoti3/config.env`
+(`$XDG_CONFIG_HOME/spoti3/config.env` if `XDG_CONFIG_HOME` is set):
 
 ```env
 SPOTIFY_CLIENT_ID=your_spotify_client_id
 SPOTIFY_CLIENT_SECRET=your_spotify_client_secret
 YOUTUBE_API_KEY=your_youtube_api_key
 ```
+
+See `config.env.sample` for all options.
+
+### Per-folder overrides
+
+A `.spoti3.env` file in the current folder (or the nearest ancestor folder) overrides the global config key by key.
+Precedence: shell environment variables > `.spoti3.env` > global `config.env`.
+
+### Where files go
+
+- Downloads: `./downloads` in the current folder (override with `DOWNLOADS_DIR`)
+- Imported playlists: `./playlists` in the current folder (override with `PLAYLISTS_DIR`)
+- API cache: `~/.cache/spoti3` (`$XDG_CACHE_HOME/spoti3` if set)
+
+`DOWNLOADS_DIR` and `PLAYLISTS_DIR` may be absolute or relative to the current folder.
 
 ### Getting API Keys
 

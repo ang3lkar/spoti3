@@ -13,13 +13,8 @@ import {
   getSearchTerm,
 } from "../../services/spotify/utils.js";
 import { getYouTubeTrackImageUrl } from "../../services/youtube/utils.js";
-import { getRepoRoot } from "../../utils/repo.js";
 import { cropToSquare } from "../../utils/image.js";
 import { TAG_SOURCE, isYouTubeTrack, promptForTrackMetadata } from "./prompt.js";
-
-const { DOWNLOADS } = app.FOLDERS;
-
-const downloadsDir = path.join(getRepoRoot(), DOWNLOADS);
 
 export const OUTCOME = {
   SUCCESS: "SUCCESS",
@@ -35,7 +30,7 @@ export const OUTCOME = {
  * Get the full file path for a track
  */
 function getTrackFilePath(playlist, track) {
-  const playlistFolder = path.join(downloadsDir, playlist.folderName);
+  const playlistFolder = path.join(app.getDownloadsDir(), playlist.folderName);
   return path.join(playlistFolder, `${sanitizeFilename(track.fullTitle)}.mp3`);
 }
 
@@ -43,7 +38,7 @@ function getTrackFilePath(playlist, track) {
  * Get the playlist folder path
  */
 function getPlaylistFolder(playlist) {
-  return path.join(downloadsDir, playlist.folderName);
+  return path.join(app.getDownloadsDir(), playlist.folderName);
 }
 
 /**

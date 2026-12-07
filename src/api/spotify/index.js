@@ -1,4 +1,5 @@
 import axios from "axios";
+import { missingCredentialsHint } from "../../config/env.js";
 import { logger } from "../../utils/logger.js";
 import { api } from "../../config/index.js";
 import {
@@ -15,6 +16,13 @@ const { CLIENT_ID, CLIENT_SECRET, TOKEN_URL, API_BASE_URL } = api.SPOTIFY;
  * @returns {string} The access token
  */
 export async function fetchAccessToken() {
+  if (!CLIENT_ID || !CLIENT_SECRET) {
+    logger.error(
+      `Spotify credentials not configured (SPOTIFY_CLIENT_ID, SPOTIFY_CLIENT_SECRET). ${missingCredentialsHint()}`
+    );
+    return undefined;
+  }
+
   const authOptions = {
     method: "POST",
     headers: {
