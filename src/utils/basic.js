@@ -187,3 +187,9 @@ export async function displayImageInTerminal(imageData, options = {}) {
     return false;
   }
 }
+
+export function toSentenceCase(text) {
+  if (typeof text !== "string" || text.length === 0) return text;
+  const lower = text.toLowerCase();
+  return lower.charAt(0).toUpperCase() + lower.slice(1);
+}
