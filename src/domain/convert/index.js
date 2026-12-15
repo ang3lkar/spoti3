@@ -64,6 +64,7 @@ export function mp3(filename, videoId, options = {}) {
     const stderrTail = [];
 
     if (!verbose) {
+      renderer.start();
       forEachLine(child.stdout, (line) => {
         const event = parseProgressLine(line);
         if (event) renderer.update(event);

@@ -1,6 +1,6 @@
 import { describe, it } from "node:test";
 import assert from "node:assert";
-import { parseProgressLine, formatProgress } from "./progress.js";
+import { parseProgressLine, formatProgress, createProgressRenderer } from "./progress.js";
 
 describe("parseProgressLine", () => {
   it("parses a template line", () => {
@@ -59,5 +59,61 @@ describe("formatProgress", () => {
 
   it("formats the convert phase", () => {
     assert.strictEqual(formatProgress({ phase: "convert" }), "Converting");
+  });
+
+  it("formats the starting phase", () => {
+    assert.strictEqual(formatProgress({ phase: "starting" }), "Starting download…");
+  });
+});
+
+function fakeStream(isTTY) {
+  const writes = [];
+  return { isTTY, writes, write: (text) => writes.push(text) };
+}
+
+describe("createProgressRenderer", () => {
+  it("writes the starting line immediately on a TTY", () => {
+    // #given
+    const stream = fakeStream(true);
+    const renderer = createProgressRenderer(stream);
+
+    // #when
+    renderer.start();
+    renderer.clear();
+
+    // #then
+    assert.match(stream.writes[0], /Starting download…/);
+  });
+
+  it("stops redrawing after clear", (t) => {
+    // #given
+    t.mock.timers.enable({ apis: ["setInterval"] });
+    const stream = fakeStream(true);
+    const renderer = createProgressRenderer(stream);
+    renderer.start();
+    t.mock.timers.tick(80);
+    renderer.clear();
+    const writesAfterClear = stream.writes.length;
+
+    // #when
+    t.mock.timers.tick(500);
+
+    // #then
+    assert.strictEqual(stream.writes.length, writesAfterClear);
+  });
+
+  it("writes nothing on a non-TTY stream", (t) => {
+    // #given
+    t.mock.timers.enable({ apis: ["setInterval"] });
+    const stream = fakeStream(false);
+    const renderer = createProgressRenderer(stream);
+
+    // #when
+    renderer.start();
+    t.mock.timers.tick(500);
+    renderer.clear();
+
+    // #then
+    assert.deepStrictEqual(stream.writes, []);
   });
 });
