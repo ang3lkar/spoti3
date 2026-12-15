@@ -1,5 +1,18 @@
 # Changelog
 
+## [1.10.0] - 2026-12-15
+
+### Added
+- Global install support: config is read from `${XDG_CONFIG_HOME:-~/.config}/spoti3/config.env`, overridden per key by the nearest `.spoti3.env` (cwd or an ancestor); shell env wins
+- `DOWNLOADS_DIR` / `PLAYLISTS_DIR` settings; downloads and playlists default to the current directory
+- `spoti3 <url>` works without the `mp3` subcommand
+- `--version` reports the real package version
+- Loader shown while yt-dlp starts
+
+### Changed
+- API cache moved to `${XDG_CACHE_HOME:-~/.cache}/spoti3`
+- Interactive prompt suggests the artist in title case (`The Weeknd`) and the title in sentence case (`Blinding lights`)
+
 ## [1.9.2] - 2026-12-05
 
 ### Changed
