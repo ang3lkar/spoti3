@@ -10,6 +10,7 @@ import {
   detectImageProtocol,
   supportsInlineImages,
   buildKittyChunks,
+  toSentenceCase,
 } from "../basic.js";
 
 describe("basic.js utilities", () => {
@@ -256,6 +257,23 @@ describe("basic.js utilities", () => {
       const chunks = buildKittyChunks("x".repeat(4096));
       assert.strictEqual(chunks.length, 1);
       assert.ok(chunks[0].startsWith("\x1b_Ga=T,f=100,c=20,m=0;"));
+    });
+  });
+
+  describe("toSentenceCase", () => {
+    it("lowercases the string and uppercases the first character", () => {
+      assert.strictEqual(toSentenceCase("THE WEEKND"), "The weeknd");
+      assert.strictEqual(
+        toSentenceCase("Blinding LIGHTS (Official Video)"),
+        "Blinding lights (official video)"
+      );
+    });
+
+    it("returns empty, null, undefined and non-string values unchanged", () => {
+      assert.strictEqual(toSentenceCase(""), "");
+      assert.strictEqual(toSentenceCase(null), null);
+      assert.strictEqual(toSentenceCase(undefined), undefined);
+      assert.strictEqual(toSentenceCase(42), 42);
     });
   });
 });
