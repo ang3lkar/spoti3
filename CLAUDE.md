@@ -28,7 +28,7 @@ node --test src/utils/__tests__/basic.test.js
 npm run lint
 ```
 
-The `mp3` subcommand accepts `--force` (re-download existing files), `--album-tag` (override album ID3 tag), and `--yolo` (skip interactive prompts and accept calculated tags).
+`mp3` is the default command, so `spoti3 <url>` is equivalent to `spoti3 mp3 <url>`. The `mp3` subcommand accepts `--force` (re-download existing files), `--album-tag` (override album ID3 tag), and `--yolo` (skip interactive prompts and accept calculated tags).
 
 ## Architecture Overview
 
@@ -75,12 +75,13 @@ The codebase follows a layered architecture with clear separation of concerns:
 
 ### Environment Variables
 
-Required API keys in `.env` (see `.env.sample`):
+Config is loaded by `src/config/env.js` (first import in the CLI). Precedence: shell env > nearest `.spoti3.env` (cwd or ancestors) > global `${XDG_CONFIG_HOME:-~/.config}/spoti3/config.env`. See `config.env.sample`. Keys:
 
 - `SPOTIFY_CLIENT_ID` - From Spotify Developer Dashboard
 - `SPOTIFY_CLIENT_SECRET` - From Spotify Developer Dashboard
 - `YOUTUBE_API_KEY` - From Google Cloud Console (YouTube Data API v3)
 - `LOG_LEVEL` - Optional: debug, info, warn, error (default: info)
+- `DOWNLOADS_DIR` / `PLAYLISTS_DIR` - Optional: absolute or relative to cwd (defaults `./downloads`, `./playlists`)
 
 ### External Dependencies
 
@@ -114,7 +115,7 @@ Services support a `mock` option (`options.mock = true`) that swaps in `src/api/
 - **API Rate Limits**: YouTube API has daily quotas (~100 songs/day). Quota exceeded errors are thrown as `QuotaExceededError` (`src/domain/errors.js`) and cause a clean exit.
 - **Signal Handling**: The download loop handles SIGINT (Ctrl+C) gracefully in `src/domain/download/playlist.js`; exits with code 130.
 - **Track Matching**: YouTube search may not always find the exact song. The matching logic is in `src/services/youtube/index.js`.
-- **API Caching**: API responses are cached in `.cache/` to avoid repeated calls during development.
+- **API Caching**: API responses are cached in `${XDG_CACHE_HOME:-~/.cache}/spoti3` to avoid repeated calls during development.
 - **Spotify Playlists**: Some Spotify-curated playlists may not be downloadable due to API restrictions.
 
 ## Model Assignment

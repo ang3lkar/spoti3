@@ -6,6 +6,7 @@ import {
   writeCache,
 } from "../../utils/cache.js";
 import { SPOTIFY } from "../../config/api.js";
+import { missingCredentialsHint } from "../../config/env.js";
 
 let warnedAboutMissingCredentials = false;
 
@@ -64,7 +65,7 @@ export async function searchTrackByTitle(youtubeTitle, options = {}) {
 
   if (!SPOTIFY.CLIENT_ID || !SPOTIFY.CLIENT_SECRET) {
     if (!warnedAboutMissingCredentials) {
-      logger.warn("Spotify credentials not configured, skipping Spotify metadata lookup");
+      logger.warn(`Spotify credentials not configured, skipping Spotify metadata lookup. ${missingCredentialsHint()}`);
       warnedAboutMissingCredentials = true;
     }
     return null;
