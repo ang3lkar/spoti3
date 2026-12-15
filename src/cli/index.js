@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import "dotenv/config";
+import "../config/env.js";
 import { Command } from "commander";
 import { run } from "../domain/index.js";
 import { latinizeDirectory } from "../domain/latinize/index.js";

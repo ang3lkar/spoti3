@@ -1,4 +1,4 @@
-import "dotenv/config";
+import "../../config/env.js";
 import axios from "axios";
 import { QuotaExceededError } from "../../domain/errors.js";
 import { logger } from "../../utils/logger.js";
