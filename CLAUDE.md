@@ -28,7 +28,7 @@ node --test src/utils/__tests__/basic.test.js
 npm run lint
 ```
 
-The `mp3` subcommand accepts `--force` (re-download existing files), `--album-tag` (override album ID3 tag), and `--yolo` (skip interactive prompts and accept calculated tags).
+`mp3` is the default command, so `spoti3 <url>` is equivalent to `spoti3 mp3 <url>`. The `mp3` subcommand accepts `--force` (re-download existing files), `--album-tag` (override album ID3 tag), and `--yolo` (skip interactive prompts and accept calculated tags).
 
 ## Architecture Overview
 

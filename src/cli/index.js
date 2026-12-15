@@ -46,8 +46,8 @@ program
   });
 
 program
-  .command("mp3")
-  .description("Downloads a tracklist into mp3 files from YouTube")
+  .command("mp3", { isDefault: true })
+  .description("Downloads a tracklist into mp3 files from YouTube (default)")
   .argument("<url>", "the Spotify playlist/track URL")
   .option(
     "-a, --album-tag",

@@ -43,7 +43,7 @@ From the cloned repository, install the `spoti3` command globally:
 
 ```bash
 npm install -g .   # or: npm link  (symlinks, handy while developing)
-spoti3 mp3 <url>
+spoti3 mp3 <url>   # mp3 is the default command, so `spoti3 <url>` works too
 ```
 
 ## ⚙️ Configuration
