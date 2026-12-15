@@ -1,5 +1,5 @@
 import { logger, isPromptCancelled } from "../../utils/logger.js";
-import { downloadImageToMemory, displayImageInTerminal, toSentenceCase } from "../../utils/basic.js";
+import { downloadImageToMemory, displayImageInTerminal, toSentenceCase, toTitleCase } from "../../utils/basic.js";
 
 export const TAG_SOURCE = {
   YOUTUBE: "youtube",
@@ -52,7 +52,7 @@ export async function promptForTrackMetadata(track, metadata, artBytes, options 
     return { artist, title, artBytes };
   }
 
-  artist = toSentenceCase(artist);
+  artist = toTitleCase(artist);
   title = toSentenceCase(title);
 
   // Artist — skip prompt if already remembered from a previous track

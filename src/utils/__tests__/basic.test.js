@@ -11,6 +11,7 @@ import {
   supportsInlineImages,
   buildKittyChunks,
   toSentenceCase,
+  toTitleCase,
 } from "../basic.js";
 
 describe("basic.js utilities", () => {
@@ -274,6 +275,89 @@ describe("basic.js utilities", () => {
       assert.strictEqual(toSentenceCase(null), null);
       assert.strictEqual(toSentenceCase(undefined), undefined);
       assert.strictEqual(toSentenceCase(42), 42);
+    });
+  });
+
+  describe("toTitleCase", () => {
+    it("capitalizes the first letter of every word and lowercases the rest", () => {
+      // #given
+      const input = "THE WEEKND";
+      // #when
+      const result = toTitleCase(input);
+      // #then
+      assert.strictEqual(result, "The Weeknd");
+    });
+
+    it("does not start a new word after an apostrophe-separated single letter", () => {
+      // #given
+      const input = "guns n' roses";
+      // #when
+      const result = toTitleCase(input);
+      // #then
+      assert.strictEqual(result, "Guns N' Roses");
+    });
+
+    it("capitalizes after hyphens", () => {
+      // #given
+      const input = "jay-z";
+      // #when
+      const result = toTitleCase(input);
+      // #then
+      assert.strictEqual(result, "Jay-Z");
+    });
+
+    it("capitalizes after slashes", () => {
+      // #given
+      const input = "ac/dc";
+      // #when
+      const result = toTitleCase(input);
+      // #then
+      assert.strictEqual(result, "Ac/Dc");
+    });
+
+    it("handles Greek text", () => {
+      // #given
+      const input = "ΒΑΣΙΛΗΣ ΠΑΠΑΚΩΝΣΤΑΝΤΙΝΟΥ";
+      // #when
+      const result = toTitleCase(input);
+      // #then
+      assert.strictEqual(result, "Βασιλης Παπακωνσταντινου");
+    });
+
+    it("returns empty string unchanged", () => {
+      // #given
+      const input = "";
+      // #when
+      const result = toTitleCase(input);
+      // #then
+      assert.strictEqual(result, "");
+    });
+
+    it("returns null unchanged", () => {
+      // #given
+      const input = null;
+      // #when
+      const result = toTitleCase(input);
+      // #then
+      assert.strictEqual(result, null);
+    });
+
+    it("returns undefined unchanged", () => {
+      // #given
+      const input = undefined;
+      // #when
+      const result = toTitleCase(input);
+      // #then
+      assert.strictEqual(result, undefined);
+    });
+
+    it("returns non-string values unchanged", () => {
+      // #given
+      const input = 42;
+      // #when
+      const result = toTitleCase(input);
+      // #then
+      assert.strictEqual(result, 42);
     });
   });
 });

@@ -193,3 +193,10 @@ export function toSentenceCase(text) {
   const lower = text.toLowerCase();
   return lower.charAt(0).toUpperCase() + lower.slice(1);
 }
+
+export function toTitleCase(text) {
+  if (typeof text !== "string" || text.length === 0) return text;
+  return text
+    .toLowerCase()
+    .replace(/(^|[\s(\-/])(\p{L})/gu, (_, boundary, letter) => boundary + letter.toUpperCase());
+}
