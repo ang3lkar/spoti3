@@ -4,7 +4,11 @@ import { logger, callSilently } from "../../utils/logger.js";
 import { app } from "../../config/index.js";
 import { QuotaExceededError } from "../errors.js";
 import { searchYouTube } from "../../api/youtube/index.js";
-import { downloadImageToMemory, greekToLatin } from "../../utils/basic.js";
+import {
+  downloadImageToMemory,
+  getOrdinalString,
+  greekToLatin,
+} from "../../utils/basic.js";
 import { mp3 } from "../convert/index.js";
 import { setTags } from "../tag/index.js";
 import { getFileName, sanitizeFilename } from "../../utils/file.js";
@@ -89,12 +93,13 @@ async function downloadArtwork(track, playlist, trackFilename) {
 
 /**
  * Derive the final file title from the (possibly user-confirmed) metadata.
- * YouTube tracks use the confirmed artist/title; Spotify tracks keep their
- * ordinal-prefixed fullTitle.
+ * YouTube tracks use the confirmed artist/title, ordinal-prefixed when there is
+ * more than one track; Spotify fullTitle already carries any prefix.
  */
-export function getFinalFullTitle(track, confirmed) {
+export function getFinalFullTitle(track, confirmed, { ordinal, total }) {
   if (isYouTubeTrack(track)) {
-    return `${confirmed.artist} - ${confirmed.title}`;
+    const prefix = total > 1 ? `${getOrdinalString(ordinal, total)}. ` : "";
+    return `${prefix}${confirmed.artist} - ${confirmed.title}`;
   }
   return track.fullTitle;
 }
@@ -125,7 +130,10 @@ export async function downloadTrack({ playlist, track, tagOptions, downloadOptio
     downloadOptions ?? {}
   );
 
-  const finalFullTitle = getFinalFullTitle(track, confirmed);
+  const finalFullTitle = getFinalFullTitle(track, confirmed, {
+    ordinal: tagOptions.ordinal,
+    total: playlist.tracks.length,
+  });
   const finalFilename = path.join(
     playlistFolder,
     `${sanitizeFilename(finalFullTitle)}.mp3`

@@ -63,7 +63,7 @@ The codebase follows a layered architecture with clear separation of concerns:
 
 **URL Validation** (`src/utils/validation.js`) — identifies source as `spotify` or `youtube`, used at CLI entry before any fetching.
 
-**Playlist Fetching** (`src/services/spotify/index.js`, `src/services/youtube/index.js`) — normalizes API responses into `{ name, folderName, tracks[] }`. Spotify tracks get `fullTitle` with ordinal prefix (e.g. `01. Artist - Song`) and a `searchTitle` for YouTube lookup; YouTube tracks already have a `videoId`.
+**Playlist Fetching** (`src/services/spotify/index.js`, `src/services/youtube/index.js`) — normalizes API responses into `{ name, folderName, tracks[] }`. Spotify tracks get `fullTitle` with an ordinal prefix when the list has more than one track (e.g. `01. Artist - Song`; YouTube filenames get the same prefix at download time) and a `searchTitle` for YouTube lookup; YouTube tracks already have a `videoId`.
 
 **Track Downloading** (`src/domain/download/track.js`) — decides whether to search YouTube (Spotify tracks) or use the existing `videoId` (YouTube tracks); calls yt-dlp via `src/domain/convert/index.js`; skips already-downloaded files unless `--force`.
 

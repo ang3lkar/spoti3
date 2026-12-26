@@ -18,7 +18,11 @@ describe("getFinalFullTitle", () => {
     const track = ytTrack("WrongArtist - Blue", "CorrectArtist", "Blue");
 
     // #when
-    const result = getFinalFullTitle(track, { artist: "CorrectArtist", title: "Blue" });
+    const result = getFinalFullTitle(
+      track,
+      { artist: "CorrectArtist", title: "Blue" },
+      { ordinal: 1, total: 1 }
+    );
 
     // #then
     assert.strictEqual(result, "CorrectArtist - Blue");
@@ -29,11 +33,36 @@ describe("getFinalFullTitle", () => {
     const track = spotifyTrack("01. Artist - Song", "Artist", "Song");
 
     // #when
-    const result = getFinalFullTitle(track, { artist: "Artist", title: "Song" });
+    const result = getFinalFullTitle(
+      track,
+      { artist: "Artist", title: "Song" },
+      { ordinal: 1, total: 12 }
+    );
 
     // #then
     assert.strictEqual(result, "01. Artist - Song");
   });
+
+  for (const [total, expected] of [
+    [12, "02. Artist - Song"],
+    [9, "2. Artist - Song"],
+    [1, "Artist - Song"],
+  ]) {
+    it(`names a YouTube track "${expected}" in a list of ${total}`, () => {
+      // #given
+      const track = ytTrack("Artist - Song", "Artist", "Song");
+
+      // #when
+      const result = getFinalFullTitle(
+        track,
+        { artist: "Artist", title: "Song" },
+        { ordinal: Math.min(2, total), total }
+      );
+
+      // #then
+      assert.strictEqual(result, expected);
+    });
+  }
 });
 
 describe("promptForTrackMetadata", () => {

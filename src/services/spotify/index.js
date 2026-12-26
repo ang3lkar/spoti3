@@ -3,19 +3,14 @@ import { getArtists } from "./utils.js";
 import { getOrdinalString, greekToLatin } from "../../utils/basic.js";
 import { extractSpotifyId } from "./utils.js";
 
-function shouldPrefixWithOrdinal(type) {
-  return type === "album" || type === "playlist";
-}
-
-function enrichTrack({ item, ordinal, totalLength, type }) {
+function enrichTrack({ item, ordinal, totalLength }) {
   // spotify returns different structure for playlist and album tracks
   const track = item.track || item;
 
   const artists = getArtists(track);
 
-  const prefix = shouldPrefixWithOrdinal(type)
-    ? `${getOrdinalString(ordinal + 1, totalLength)}. `
-    : "";
+  const prefix =
+    totalLength > 1 ? `${getOrdinalString(ordinal + 1, totalLength)}. ` : "";
   const fullTitle = `${prefix}${artists} - ${track.name}`;
   const searchTitle = `${artists} ${track.name}`; // used for searching on YouTube
 
@@ -64,7 +59,6 @@ export async function fetchPlaylist(url, options = {}) {
         item: items[i],
         ordinal: i,
         totalLength: items.length,
-        type: spotifyId.type,
       })
     );
   }

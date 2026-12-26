@@ -122,6 +122,27 @@ describe("spotify.js services", () => {
       );
     });
 
+    for (const type of ["album", "playlist"]) {
+      it(`should not prefix a single-track ${type}`, async () => {
+        const track = { name: "Track 1", artists: [{ name: "Artist 1" }] };
+        const mockedApi = {
+          fetchAccessToken: mock.fn(() => Promise.resolve("mock-token")),
+          fetchPlaylistDetails: mock.fn(() => ({
+            name: "Solo",
+            artists: [{ name: "Artist 1" }],
+          })),
+          fetchTracks: mock.fn(() => [type === "playlist" ? { track } : track]),
+        };
+
+        const result = await fetchPlaylist(
+          `https://open.spotify.com/${type}/123`,
+          { spotifyApi: mockedApi }
+        );
+
+        assert.strictEqual(result.tracks[0].fullTitle, "Artist 1 - Track 1");
+      });
+    }
+
     it("should handle API errors", async () => {
       const url = "https://open.spotify.com/playlist/error";
       const mockError = new Error("API Error");
