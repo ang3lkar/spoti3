@@ -9,7 +9,7 @@ const dir = fs.mkdtempSync(path.join(os.tmpdir(), "apple-covers-"));
 Object.assign(process.env, { NODE_ENV: "test", XDG_CACHE_HOME: dir, DOWNLOADS_DIR: dir });
 
 const { run } = await import("../index.js");
-const { setTags, addCover } = await import("../tag/index.js");
+const { setTags, addCover, hasPicture } = await import("../tag/index.js");
 const { createArtworkFinder } = await import("../../services/apple/artwork.js");
 
 const HEADER = Buffer.from([0x49, 0x44, 0x33, 4, 0, 0, 0, 0, 0, 0]);
@@ -170,6 +170,22 @@ describe("--covers", () => {
 });
 
 describe("addCover", () => {
+  it("counts a picture of any type as existing", () => {
+    // #given: a single APIC of type 4, the back cover
+    const body = Buffer.from("\0image/jpeg\0\x04\0x", "latin1");
+    const apic = Buffer.concat([
+      Buffer.from("APIC"),
+      Buffer.from([0, 0, 0, body.length, 0, 0]),
+      body,
+    ]);
+    const header = Buffer.from([0x49, 0x44, 0x33, 4, 0, 0, 0, 0, 0, apic.length]);
+    const source = path.join(folder, "back.mp3");
+    fs.writeFileSync(source, Buffer.concat([header, apic, AUDIO]));
+
+    // #when / #then
+    assert.deepStrictEqual({ pictured: hasPicture(source) }, { pictured: true });
+  });
+
   it("reports a file without an ID3v2 tag and writes nothing", () => {
     // #given
     const source = path.join(folder, "plain.mp3");

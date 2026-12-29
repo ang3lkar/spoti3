@@ -4,6 +4,7 @@ import fs from "fs";
 import { Command } from "commander";
 import { run } from "../domain/index.js";
 import { latinizeDirectory } from "../domain/latinize/index.js";
+import { updateCovers } from "../domain/download/update-covers.js";
 import { saveToFile } from "../store/file.js";
 import { fetchPlaylist } from "../services/index.js";
 import { logger } from "../utils/logger.js";
@@ -77,6 +78,25 @@ program
       if (err.stack) {
         logger.error(err.stack);
       }
+      process.exit(1);
+    }
+  });
+
+program
+  .command("covers")
+  .description("Replaces or adds the cover art of tagged MP3 files using Apple's artwork")
+  .argument("<paths...>", "MP3 files and/or folders (scanned recursively)")
+  .option("-d, --dry-run", "print what would change without writing")
+  .option("-v, --verbose", "show debug logs")
+  .action(async (paths, options) => {
+    if (options.verbose) {
+      logger.setVerbose();
+    }
+    try {
+      const { rateLimited } = await updateCovers({ paths, options: { dryRun: options.dryRun } });
+      process.exit(rateLimited ? 1 : 0);
+    } catch (err) {
+      logger.error(err.message || err);
       process.exit(1);
     }
   });

@@ -19,6 +19,8 @@ import {
 import { getYouTubeTrackImageUrl } from "../../services/youtube/utils.js";
 import { cropToSquare } from "../../utils/image.js";
 import { isAppleTrack } from "../../services/apple/index.js";
+import { findArtwork } from "../../services/apple/artwork.js";
+import { coverQuery } from "./cover-query.js";
 import { TAG_SOURCE, isYouTubeTrack, promptForTrackMetadata } from "./prompt.js";
 import { downloadAppleTrack } from "./apple.js";
 import { OUTCOME } from "./outcome.js";
@@ -121,12 +123,17 @@ export async function downloadTrack({ playlist, track, tagOptions, downloadOptio
   const playlistFolder = getPlaylistFolder(playlist);
   const provisionalFilename = getTrackFilePath(playlist, track);
 
-  const artBytes = await downloadArtwork(track, playlist, provisionalFilename);
+  const finder = downloadOptions?.findArtwork ?? findArtwork;
+  // Apple's cover first, then the source's own
+  const loadArtwork = (edited) =>
+    finder.withFallback(coverQuery(track, playlist, edited), () =>
+      downloadArtwork(track, playlist, provisionalFilename)
+    );
   const metadata = getTrackMetadata(track);
   const confirmed = await promptForTrackMetadata(
     track,
     metadata,
-    artBytes,
+    loadArtwork,
     downloadOptions ?? {}
   );
 

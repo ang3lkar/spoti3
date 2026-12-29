@@ -3,21 +3,16 @@ import axios from "axios";
 import { logger } from "../../utils/logger.js";
 import { delay } from "../../utils/basic.js";
 import { getCachePath, readCache, writeCache } from "../../utils/cache.js";
-import { artistsMatch, getWords } from "./text.js";
+import { pickResult } from "./matching.js";
 
 const SEARCH_URL = "https://itunes.apple.com/search";
 const COUNTRIES = ["US", "GR"];
 const MIN_GAP_MS = 3000; // the API allows about 20 requests a minute
 const BACKOFF_MS = 10000;
 const TIMEOUT_MS = 10000;
-const EDITION = /\s*[([][^()[\]]*\b(deluxe|remaster(ed)?|edition|expanded|anniversary)\b[^()[\]]*[)\]]/gi;
-const RELEASE_TYPE = /\s*-\s*(single|ep)\s*$/i;
 
-const normalize = (text) => getWords(text).join(" ") || (text ?? "").trim().toLowerCase();
-const stripSuffixes = (text) => (text ?? "").replace(EDITION, "").replace(RELEASE_TYPE, "");
-
-const sameName = (a, b) => normalize(a) !== "" && normalize(a) === normalize(b);
-const sameBaseName = (a, b) => sameName(stripSuffixes(a), stripSuffixes(b));
+const rateLimited = () =>
+  Object.assign(new Error("iTunes rate limit"), { rateLimited: true });
 
 const diskCache = {
   path: (key) => getCachePath({ type: "itunes", value: key }),
@@ -37,23 +32,10 @@ function describeTrack(track) {
   };
 }
 
-function artistAccepted({ artist, albumArtist }, found) {
-  return [albumArtist, artist].some(
-    (expected) => artistsMatch(expected, found) || sameName(expected, found)
-  );
-}
-
-function pickResult(wanted, results) {
-  const candidates = results.filter(
-    (result) => result.artworkUrl100 && artistAccepted(wanted, result.artistName)
-  );
-  if (!wanted.album) {
-    return candidates.find((result) => sameBaseName(result.trackName, wanted.title));
-  }
-  return (
-    candidates.find((result) => sameName(result.collectionName, wanted.album)) ??
-    candidates.find((result) => sameBaseName(result.collectionName, wanted.album))
-  );
+// The version keeps entries made under older matching rules from being served
+function cacheKey({ artist, albumArtist, title, album }) {
+  const parts = album ? ["v2", "album", albumArtist, album] : ["v2", "title", artist, title];
+  return crypto.createHash("md5").update(JSON.stringify(parts).toLowerCase()).digest("hex");
 }
 
 function searches(wanted) {
@@ -67,6 +49,7 @@ export function createItunesClient({
   sleep = delay,
   now = Date.now,
   cache = diskCache,
+  rateLimitWarning = "iTunes is rate limiting, using fallback covers for the rest of this run",
 } = {}) {
   const memory = new Map();
   let queue = Promise.resolve();
@@ -74,7 +57,7 @@ export function createItunesClient({
   let disabled = false;
 
   async function send(params) {
-    if (disabled) throw new Error("iTunes search is disabled for this run");
+    if (disabled) throw rateLimited();
 
     for (let attempt = 0; attempt < 2; attempt += 1) {
       const wait = lastRequest + MIN_GAP_MS - now();
@@ -95,8 +78,8 @@ export function createItunesClient({
     }
 
     disabled = true;
-    logger.warn("iTunes is rate limiting, using video thumbnails as covers for the rest of this run");
-    throw new Error("iTunes rate limit");
+    if (rateLimitWarning) logger.warn(rateLimitWarning);
+    throw rateLimited();
   }
 
   function request(params) {
@@ -109,10 +92,13 @@ export function createItunesClient({
     for (const country of COUNTRIES) {
       for (const params of searches(wanted)) {
         const match = pickResult(wanted, await request({ ...params, country }));
-        if (match) return match.artworkUrl100;
+        if (match) {
+          const { artworkUrl100: url, artistName: artist, collectionName: album } = match;
+          return { url, artist, album };
+        }
       }
     }
-    return null;
+    return { url: null };
   }
 
   function remember(key, entry) {
@@ -124,25 +110,39 @@ export function createItunesClient({
     }
   }
 
-  /** @returns {Promise<string|null>} The 100x100 artwork URL of the track's album */
-  return async function findCoverUrl(track) {
+  /**
+   * @param {object} track
+   * @param {{ retryMisses?: boolean }} [options] Ask again about albums that an
+   *   earlier run cached as having no match
+   * @returns {Promise<{ status: "found"|"none"|"unavailable"|"rate-limited",
+   *   url?: string, artist?: string, album?: string, error?: string }>}
+   */
+  async function lookup(track, { retryMisses = false } = {}) {
     const wanted = describeTrack(track);
-    const parts = [wanted.albumArtist, wanted.album ?? `title:${wanted.title}`];
-    const key = crypto.createHash("md5").update(JSON.stringify(parts).toLowerCase()).digest("hex");
+    const key = cacheKey(wanted);
 
-    const cached = memory.get(key) ?? cache.read(key);
+    const stored = memory.has(key) ? null : cache.read(key);
+    const cached = memory.get(key) ?? (retryMisses && !stored?.url ? null : stored);
     if (cached) {
       memory.set(key, cached);
-      return cached.url;
+      return { status: cached.url ? "found" : "none", ...cached };
     }
 
     try {
-      const url = await search(wanted);
-      remember(key, { url });
-      return url;
+      const entry = await search(wanted);
+      remember(key, entry);
+      return { status: entry.url ? "found" : "none", ...entry };
     } catch (err) {
       logger.debug(`iTunes search failed: ${err.message}`);
-      return null;
+      return { status: err.rateLimited ? "rate-limited" : "unavailable", error: err.message };
     }
-  };
+  }
+
+  /** @returns {Promise<string|null>} The 100x100 artwork URL of the track's album */
+  async function findCoverUrl(track) {
+    const { url } = await lookup(track);
+    return url ?? null;
+  }
+
+  return Object.assign(findCoverUrl, { lookup });
 }

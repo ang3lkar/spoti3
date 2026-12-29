@@ -38,10 +38,16 @@ function selectOptions(all, singleTrack) {
     .map(({ label, value }) => ({ label, value }));
 }
 
-export async function promptForTrackMetadata(track, metadata, artBytes, options = {}) {
+/**
+ * @param {Uint8Array|null|Function} artwork The cover bytes, or a loader called
+ *   with the artist and title the user changed, returning { artBytes, source }
+ */
+export async function promptForTrackMetadata(track, metadata, artwork, options = {}) {
   let { artist, title } = metadata;
   const { tagSource } = metadata;
   const { singleTrack } = options;
+  const loadArtwork = async (edited = {}) =>
+    typeof artwork === "function" ? artwork(edited) : { artBytes: artwork };
 
   if (
     !isYouTubeTrack(track) ||
@@ -49,14 +55,17 @@ export async function promptForTrackMetadata(track, metadata, artBytes, options 
     typeof logger.prompt !== "function" ||
     options.yolo
   ) {
+    const { artBytes } = await loadArtwork();
     return { artist, title, artBytes };
   }
 
   artist = toTitleCase(artist);
   title = toSentenceCase(title);
+  const suggested = { artist, title };
 
   // Artist — skip prompt if already remembered from a previous track
-  if (remembered.artist !== null) {
+  const artistRemembered = remembered.artist !== null;
+  if (artistRemembered) {
     artist = remembered.artist;
   } else {
     const choice = await prompt(
@@ -102,23 +111,27 @@ export async function promptForTrackMetadata(track, metadata, artBytes, options 
     title = confirmedTitle.trim();
   }
 
-  // Thumbnail
-  if (artBytes && artBytes.length > 0) {
-    if (remembered.thumbnailBytes !== null) {
-      artBytes = remembered.thumbnailBytes;
-    } else if (remembered.thumbnail !== null) {
-      if (!remembered.thumbnail) {
-        artBytes = null;
-      }
-    } else {
+  // Thumbnail — nothing is looked up when an earlier choice already settles it
+  let artBytes = null;
+  let source;
+  if (remembered.thumbnailBytes !== null) {
+    artBytes = remembered.thumbnailBytes;
+  } else if (remembered.thumbnail !== false) {
+    if (typeof artwork === "function") logger.info("  Looking up cover...");
+    ({ artBytes, source } = await loadArtwork({
+      artist: artistRemembered || artist !== suggested.artist ? artist : undefined,
+      title: title !== suggested.title ? title : undefined,
+    }));
+    if (remembered.thumbnail === null && artBytes?.length > 0) {
       logger.newLine();
       const imageDisplayed = await displayImageInTerminal(artBytes);
       if (!imageDisplayed) {
         logger.info("  Thumbnail preview not available (use iTerm2/Kitty/Ghostty/WezTerm)");
       }
-      const thumbnailPromptText = track.thumbnails
+      let thumbnailPromptText = track.thumbnails
         ? `Thumbnail${sourceHint(tagSource)}`
         : null;
+      if (source === "apple") thumbnailPromptText = "Thumbnail · from Apple";
       const choice = await prompt(thumbnailPromptText, {
         type: "select",
         options: selectOptions(

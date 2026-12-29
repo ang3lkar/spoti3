@@ -63,7 +63,7 @@ The codebase follows a layered architecture with clear separation of concerns:
 
 **URL Validation** (`src/utils/validation.js`) — identifies source as `spotify`, `youtube` or `apple`, used at CLI entry before any fetching.
 
-**Apple Library** (`src/services/apple/`) — parses the XML export (own plist parser) into the same `{ name, folderName, tracks[] }` shape, with `source: "apple"` and no `videoId`. YouTube matching uses `yt-dlp ytsearch10:` (`match.js`) filtered by artist, title, version and duration (`pick.js`), never the YouTube Data API; tags come from the XML. Covers (`artwork.js`) come from the iTunes Search API (`itunes.js`: rate limited, cached per album) with the video thumbnail as fallback; `--covers` (`src/domain/download/covers.js`) adds them to existing files without rewriting the audio. `import` rejects XML files. The download flow is separate (`src/domain/download/apple.js`): existing files are skipped untouched, and new ones are downloaded and tagged under a `.spoti3-part-*` name before being renamed. `failed.js` keeps `failed.txt` in the download folder listing the tracks still missing.
+**Apple Library** (`src/services/apple/`) — parses the XML export (own plist parser) into the same `{ name, folderName, tracks[] }` shape, with `source: "apple"` and no `videoId`. YouTube matching uses `yt-dlp ytsearch10:` (`match.js`) filtered by artist, title, version and duration (`pick.js`), never the YouTube Data API; tags come from the XML. Covers: see Cover Art below; `--covers` (`src/domain/download/covers.js`) adds them to existing files without rewriting the audio. `import` rejects XML files. The download flow is separate (`src/domain/download/apple.js`): existing files are skipped untouched, and new ones are downloaded and tagged under a `.spoti3-part-*` name before being renamed. `failed.js` keeps `failed.txt` in the download folder listing the tracks still missing.
 
 **Playlist Fetching** (`src/services/spotify/index.js`, `src/services/youtube/index.js`) — normalizes API responses into `{ name, folderName, tracks[] }`. Spotify tracks get `fullTitle` with an ordinal prefix when the list has more than one track (e.g. `01. Artist - Song`; YouTube filenames get the same prefix at download time) and a `searchTitle` for YouTube lookup; YouTube tracks already have a `videoId`.
 
@@ -71,7 +71,9 @@ The codebase follows a layered architecture with clear separation of concerns:
 
 **Interactive Prompt** (`src/domain/download/track.js:promptForTrackMetadata`) — only fires for YouTube-sourced tracks when `logger.prompt` is available; allows confirming/editing artist, title, and thumbnail before tagging.
 
-**MP3 Tagging** (`src/domain/tag/index.js`) — uses mp3tag.js to write ID3 tags (title, artist, album, track number, cover art embedded from Spotify/YouTube thumbnail URL, or iTunes for library tracks).
+**MP3 Tagging** (`src/domain/tag/index.js`) — uses mp3tag.js to write ID3 tags (title, artist, album, track number, cover art). Replacing only the cover (`addCover`) splices raw ID3 frames (`frames.js`), because mp3tag.js re-encodes every frame on save.
+
+**Cover Art** (`src/services/apple/`) — all sources try the iTunes Search API first (`itunes.js`: one shared client, rate limited, cached; matching rules in `matching.js`) through `findArtwork.withFallback` (`artwork.js`), then fall back to the source's own image. `src/domain/download/cover-query.js` decides what Spotify and YouTube tracks are matched on. `spoti3 covers <paths...>` (`src/domain/download/update-covers.js`) replaces covers of existing MP3s, Apple only.
 
 ## Configuration
 

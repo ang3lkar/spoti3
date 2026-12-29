@@ -110,6 +110,23 @@ spoti3 path/to/library.xml --playlist "My Mix"    # one playlist, in order
 - You can stop and rerun at any time. Existing files are skipped without being looked up or retagged (`--force` replaces them), and an MP3 gets its final name only once it is fully downloaded and tagged.
 - `failed.txt` in the download folder lists what is still missing (artist, title, album, reason, tab-separated). Failed tracks are retried on the next run and removed from the list once they succeed.
 
+### Cover Art
+
+For every source, the cover comes from Apple's iTunes Search API first (no key needed). When Apple has no match, fails or is rate limiting, the source's own image is used: the Spotify album art, or the video thumbnail.
+
+- Spotify tracks are matched on artist and album.
+- YouTube videos have no real album, so they are matched on artist and title. Live, remix, acoustic, cover and karaoke versions must agree, and the artist's own release is preferred over compilations. In the prompts, the artist and title you confirm are the ones looked up.
+- Apple allows about 20 requests a minute, so the first run over a long list is slower.
+
+To replace (or add) the covers of MP3 files you already have, using Apple only:
+
+```bash
+spoti3 covers path/to/song.mp3 path/to/folder   # folders are scanned recursively
+spoti3 covers --dry-run path/to/folder          # only print what would change
+```
+
+Files are matched on their artist and album tags (artist and title when there is no album). Other tags and the audio are not changed. A file without a match is left as it is. Note that playlist downloads use the playlist name as the album tag, which Apple usually cannot match.
+
 ### Advanced Options
 
 ```bash

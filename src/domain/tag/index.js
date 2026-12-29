@@ -1,6 +1,7 @@
 import fs from "fs";
 import MP3Tag from "mp3tag.js";
 import { logger } from "../../utils/logger.js";
+import { parseTag, withCover } from "./frames.js";
 /**
  * A function to set the tags of an mp3 file.
  *
@@ -83,49 +84,16 @@ export function setTags(file, tags = {}) {
   }
 }
 
-function readAllFrames(buffer) {
-  const mp3tag = new MP3Tag(buffer);
-  mp3tag.read({ unsupported: true });
-  if (mp3tag.error !== "" || !mp3tag.tags.v2) {
-    throw new Error(mp3tag.error || "no ID3v2 tag");
-  }
-  return mp3tag;
-}
-
-/** The size of an ID3v2 tag as its header declares it, header and footer included */
-function tagLength(buffer) {
-  const size = buffer.subarray(6, 10).reduce((total, byte) => total * 128 + byte, 0);
-  return 10 + size + (buffer[5] & 0x10 ? 10 : 0);
-}
-
 export function hasPicture(file) {
-  return Boolean(readAllFrames(fs.readFileSync(file)).tags.v2.APIC?.length);
+  return parseTag(fs.readFileSync(file)).frames.some(({ id }) => id === "APIC");
 }
 
 /**
- * Writes a copy of an mp3 file with a cover added. The other frames are kept
- * and everything after the tag is copied byte for byte.
+ * Writes a copy of an mp3 file with its cover added or replaced, leaving every
+ * other tag and the audio byte for byte as they were.
  */
 export function addCover(source, target, artBytes) {
-  const original = fs.readFileSync(source);
-  const mp3tag = readAllFrames(original);
-  const { v2 } = mp3tag.tags;
-
-  v2.APIC = [{ format: "image/jpeg", type: 3, description: "Album image", data: artBytes }];
-  if (v2.TCMP) {
-    const compilation = v2.TCMP;
-    delete v2.TCMP;
-    v2.TCMP = compilation;
-  }
-
-  mp3tag.save({ id3v2: { padding: 0, unsupported: true } });
-  if (mp3tag.error !== "") throw new Error(mp3tag.error);
-
-  let audioStart = tagLength(original);
-  while (original[audioStart] === 0) audioStart += 1; // undeclared padding
-
-  const tag = mp3tag.buffer.subarray(0, tagLength(mp3tag.buffer));
-  fs.writeFileSync(target, Buffer.concat([tag, original.subarray(audioStart)]));
+  fs.writeFileSync(target, withCover(parseTag(fs.readFileSync(source)), artBytes));
 }
 
 const TITLE_FRAMES = { TIT2: "title", TPE1: "artist", TALB: "album" };

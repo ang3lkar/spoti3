@@ -36,14 +36,20 @@ async function addTrackCover(folder, track, { find, artwork }) {
   const artBytes = await artwork(track, () => searchVideo(track, find));
   if (!artBytes) return "notFound";
 
-  const temp = path.join(folder, `${getTempName(name)}.mp3`);
+  replaceCover(file, artBytes);
+  return "added";
+}
+
+/** Adds or replaces the file's cover through a temporary file and a rename */
+export function replaceCover(file, artBytes) {
+  const name = path.basename(file, path.extname(file));
+  const temp = path.join(path.dirname(file), `${getTempName(name)}.mp3`);
   try {
     addCover(file, temp, artBytes);
     fs.renameSync(temp, file);
   } finally {
     fs.rmSync(temp, { force: true });
   }
-  return "added";
 }
 
 /**
