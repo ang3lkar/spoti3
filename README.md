@@ -93,6 +93,23 @@ npm run start https://open.spotify.com/playlist/37i9dQZF1DXcBWIGoYBM5M
 
 **Note**: playlists made by Spotify are not always available to download.
 
+### Apple Music / iTunes Library
+
+Export your library as XML (Music → File → Library → Export Library...), then:
+
+```bash
+spoti3 path/to/library.xml                        # every track
+spoti3 path/to/library.xml --playlist "My Mix"    # one playlist, in order
+```
+
+- MP3s are tagged from the XML and named `Artist - Title` (plus ` (Album)` when the same song is on several albums).
+- Local files and music videos are skipped.
+- YouTube matches are found with yt-dlp, so no YouTube API quota is used. A result must name the artist, match the title, not be a different version (live, remix, cover, ...) and be within 5 seconds of the track's length. Otherwise the track is reported and not downloaded.
+- Cover art comes from the iTunes Search API (no key needed) when the artist and album match, otherwise from the chosen video's thumbnail. No Spotify credentials are used.
+- `--covers` adds covers to already downloaded files that have none, without downloading audio or changing other tags: `spoti3 path/to/library.xml --covers`. Use the same `--playlist` and download folder as before. Files that already have a picture are never touched, even with `--force`.
+- You can stop and rerun at any time. Existing files are skipped without being looked up or retagged (`--force` replaces them), and an MP3 gets its final name only once it is fully downloaded and tagged.
+- `failed.txt` in the download folder lists what is still missing (artist, title, album, reason, tab-separated). Failed tracks are retried on the next run and removed from the list once they succeed.
+
 ### Advanced Options
 
 ```bash

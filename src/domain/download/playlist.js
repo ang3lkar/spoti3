@@ -3,6 +3,8 @@ import chalk from "chalk";
 import { logger } from "../../utils/logger.js";
 import { app } from "../../config/index.js";
 import { downloadTrack, OUTCOME } from "./track.js";
+import { createFailedList } from "./failed.js";
+import { isAppleTrack } from "../../services/apple/index.js";
 import { QuotaExceededError } from "../errors.js";
 
 const INDENT = "  ";
@@ -11,13 +13,16 @@ function createStats() {
   return { downloaded: 0, skipped: 0, failed: [] };
 }
 
-function printSummary({ downloaded, skipped, failed }) {
+function printSummary({ downloaded, skipped, failed, failedList }) {
   logger.newLine();
   logger.success(
     `Done: ${downloaded} downloaded, ${skipped} skipped, ${failed.length} failed`
   );
   for (const { title, reason } of failed) {
     logger.info(`${INDENT}${chalk.red("✖")} ${title} — ${reason}`);
+  }
+  if (failedList?.hasEntries()) {
+    logger.info(`Missing tracks are listed in ${failedList.file}`);
   }
 }
 
@@ -37,13 +42,18 @@ function recordResult(stats, result, track) {
   switch (result.outcome) {
     case OUTCOME.SUCCESS:
       stats.downloaded += 1;
+      stats.failedList?.resolve(track);
       return { symbol: chalk.green("✔"), title, text: "Downloaded · tagged" };
-    case OUTCOME.SKIPPED:
+    case OUTCOME.SKIPPED: {
       stats.skipped += 1;
-      return { symbol: chalk.yellow("↷"), title, text: "Already exists · tagged", suffix: "(exists)" };
+      stats.failedList?.resolve(track);
+      const text = isAppleTrack(track) ? "Already exists" : "Already exists · tagged";
+      return { symbol: chalk.yellow("↷"), title, text, suffix: "(exists)" };
+    }
     default: {
       const reason = result.reason ?? result.outcome;
       stats.failed.push({ title, reason });
+      stats.failedList?.record(track, reason);
       return { symbol: chalk.red("✖"), title, text: reason, suffix: `— ${reason}` };
     }
   }
@@ -64,6 +74,9 @@ export async function downloadTrackList({ playlist, options = {} }) {
   const { tracks } = playlist;
   const total = tracks.length;
   const folder = path.join(app.getDownloadsDir(), playlist.folderName);
+  if (tracks.some(isAppleTrack)) {
+    stats.failedList = createFailedList(folder);
+  }
 
   logger.newLine();
   logger.start(
@@ -116,6 +129,7 @@ export async function downloadTrackList({ playlist, options = {} }) {
       logger.debug(err.stack || err.message);
       const reason = String(err.message || err).split("\n")[0];
       stats.failed.push({ title: track.fullTitle, reason });
+      stats.failedList?.record(track, reason);
       printTrackResult(
         { symbol: chalk.red("✖"), title: track.fullTitle, text: reason, suffix: `— ${reason}` },
         { prefix, yolo: options.yolo }

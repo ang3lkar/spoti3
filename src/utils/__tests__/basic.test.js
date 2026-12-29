@@ -13,6 +13,24 @@ import {
   toSentenceCase,
   toTitleCase,
 } from "../basic.js";
+import { validateUrl } from "../validation.js";
+
+describe("validateUrl", () => {
+  for (const [input, source] of [
+    ["./Library.xml", "apple"],
+    ["/music/youtube.com mix/LIBRARY.XML", "apple"],
+    ["https://open.spotify.com/track/abc", "spotify"],
+    ["https://youtu.be/abc", "youtube"],
+  ]) {
+    it(`identifies ${input} as ${source}`, () => {
+      assert.deepStrictEqual(validateUrl(input), { value: input, source });
+    });
+  }
+
+  it("rejects anything else", () => {
+    assert.throws(() => validateUrl("https://example.com/feed.xml"), /Invalid URL/);
+  });
+});
 
 describe("basic.js utilities", () => {
   describe("titleToFriendlyName", () => {

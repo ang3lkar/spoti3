@@ -28,7 +28,7 @@ node --test src/utils/__tests__/basic.test.js
 npm run lint
 ```
 
-`mp3` is the default command, so `spoti3 <url>` is equivalent to `spoti3 mp3 <url>`. The `mp3` subcommand accepts `--force` (re-download existing files), `--album-tag` (override album ID3 tag), and `--yolo` (skip interactive prompts and accept calculated tags).
+`mp3` is the default command, so `spoti3 <url>` is equivalent to `spoti3 mp3 <url>`. The `mp3` subcommand accepts `--force` (re-download existing files), `--album-tag` (override album ID3 tag), `--yolo` (skip interactive prompts and accept calculated tags), and `--playlist <name>` (one playlist of an Apple Music library `.xml`, which is accepted instead of a URL).
 
 ## Architecture Overview
 
@@ -47,7 +47,7 @@ The codebase follows a layered architecture with clear separation of concerns:
 ### Two Workflows
 
 **`mp3` command** (download flow):
-1. CLI validates URL → identifies source as `spotify` or `youtube`
+1. CLI validates URL → identifies source as `spotify`, `youtube` or `apple` (a library `.xml` path)
 2. `src/services/index.js` routes to the appropriate service
 3. For Spotify: fetches playlist metadata and constructs `searchTitle` per track for YouTube search
 4. For YouTube: fetches playlist/video/channel details directly
@@ -61,7 +61,9 @@ The codebase follows a layered architecture with clear separation of concerns:
 
 ### Key Modules
 
-**URL Validation** (`src/utils/validation.js`) — identifies source as `spotify` or `youtube`, used at CLI entry before any fetching.
+**URL Validation** (`src/utils/validation.js`) — identifies source as `spotify`, `youtube` or `apple`, used at CLI entry before any fetching.
+
+**Apple Library** (`src/services/apple/`) — parses the XML export (own plist parser) into the same `{ name, folderName, tracks[] }` shape, with `source: "apple"` and no `videoId`. YouTube matching uses `yt-dlp ytsearch10:` (`match.js`) filtered by artist, title, version and duration (`pick.js`), never the YouTube Data API; tags come from the XML. Covers (`artwork.js`) come from the iTunes Search API (`itunes.js`: rate limited, cached per album) with the video thumbnail as fallback; `--covers` (`src/domain/download/covers.js`) adds them to existing files without rewriting the audio. `import` rejects XML files. The download flow is separate (`src/domain/download/apple.js`): existing files are skipped untouched, and new ones are downloaded and tagged under a `.spoti3-part-*` name before being renamed. `failed.js` keeps `failed.txt` in the download folder listing the tracks still missing.
 
 **Playlist Fetching** (`src/services/spotify/index.js`, `src/services/youtube/index.js`) — normalizes API responses into `{ name, folderName, tracks[] }`. Spotify tracks get `fullTitle` with an ordinal prefix when the list has more than one track (e.g. `01. Artist - Song`; YouTube filenames get the same prefix at download time) and a `searchTitle` for YouTube lookup; YouTube tracks already have a `videoId`.
 
@@ -69,7 +71,7 @@ The codebase follows a layered architecture with clear separation of concerns:
 
 **Interactive Prompt** (`src/domain/download/track.js:promptForTrackMetadata`) — only fires for YouTube-sourced tracks when `logger.prompt` is available; allows confirming/editing artist, title, and thumbnail before tagging.
 
-**MP3 Tagging** (`src/domain/tag/index.js`) — uses mp3tag.js to write ID3 tags (title, artist, album, track number, cover art embedded from Spotify/YouTube thumbnail URL).
+**MP3 Tagging** (`src/domain/tag/index.js`) — uses mp3tag.js to write ID3 tags (title, artist, album, track number, cover art embedded from Spotify/YouTube thumbnail URL, or iTunes for library tracks).
 
 ## Configuration
 

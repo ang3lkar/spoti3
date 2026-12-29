@@ -18,15 +18,12 @@ import {
 } from "../../services/spotify/utils.js";
 import { getYouTubeTrackImageUrl } from "../../services/youtube/utils.js";
 import { cropToSquare } from "../../utils/image.js";
+import { isAppleTrack } from "../../services/apple/index.js";
 import { TAG_SOURCE, isYouTubeTrack, promptForTrackMetadata } from "./prompt.js";
+import { downloadAppleTrack } from "./apple.js";
+import { OUTCOME } from "./outcome.js";
 
-export const OUTCOME = {
-  SUCCESS: "SUCCESS",
-  SKIPPED: "SKIPPED",
-  NO_VIDEO_FOUND: "NO_VIDEO_FOUND",
-  DOWNLOAD_ERROR: "DOWNLOAD_ERROR",
-  MISSING_TRACK: "MISSING_TRACK",
-};
+export { OUTCOME };
 
 // Helpers
 
@@ -116,6 +113,9 @@ async function resolveVideoId(track, playlist) {
 export async function downloadTrack({ playlist, track, tagOptions, downloadOptions }) {
   if (!track) {
     return { outcome: OUTCOME.MISSING_TRACK, reason: "missing track" };
+  }
+  if (isAppleTrack(track)) {
+    return downloadAppleTrack({ playlist, track, tagOptions, downloadOptions });
   }
 
   const playlistFolder = getPlaylistFolder(playlist);

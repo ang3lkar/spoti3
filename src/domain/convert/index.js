@@ -9,7 +9,7 @@ import {
 
 const STDERR_TAIL_LINES = 10;
 
-function buildArgs(filename, videoId, verbose) {
+export function buildArgs(filename, videoId, verbose) {
   const args = [
     "--ffmpeg-location",
     "/opt/homebrew/bin/ffmpeg",
@@ -23,7 +23,8 @@ function buildArgs(filename, videoId, verbose) {
   if (!verbose) {
     args.push("--newline", "--progress", "--no-warnings", "--no-color", "--progress-template", PROGRESS_TEMPLATE);
   }
-  args.push("-o", `${filename}.mp3`, `https://www.youtube.com/watch?v=${videoId}`);
+  // -o is an output template, where a literal % must be doubled
+  args.push("-o", `${filename.replace(/%/g, "%%")}.mp3`, `https://www.youtube.com/watch?v=${videoId}`);
   return args;
 }
 

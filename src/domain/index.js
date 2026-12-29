@@ -1,5 +1,6 @@
 import { logger, isPromptCancelled } from "../utils/logger.js";
 import { downloadTrackList } from "./download/playlist.js";
+import { addCovers } from "./download/covers.js";
 
 import { fetchPlaylist } from "../services/index.js";
 import { createDownloadFolder } from "../utils/file.js";
@@ -27,6 +28,9 @@ export async function run({ url, options: cliOptions = {} }) {
     const isYouTubePlaylist =
       source === "youtube" && extractYouTubeId(value).type === "playlist";
     const options = isYouTubePlaylist ? { ...cliOptions, yolo: true } : cliOptions;
+    if (options.covers && source !== "apple") {
+      throw new Error("--covers only works with an Apple Music library .xml file");
+    }
 
     const playlist = await fetchPlaylist(value, {
       source,
@@ -34,11 +38,18 @@ export async function run({ url, options: cliOptions = {} }) {
         ...options,
       },
     });
-    const album = options.album || playlist.name;
+    // Library tracks each carry their own album
+    const album = options.album || (source === "apple" ? undefined : playlist.name);
 
     const folderName = options.yolo
       ? playlist.folderName
       : await confirmFolderName(playlist.folderName);
+
+    if (options.covers) {
+      await addCovers({ playlist: { ...playlist, folderName }, options });
+      process.exit();
+      return;
+    }
     createDownloadFolder(folderName);
 
     await downloadTrackList({
