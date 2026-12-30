@@ -1,5 +1,20 @@
 # Changelog
 
+## [1.11.1] - 2026-12-30
+
+### Added
+- Agent skill in `skills/spoti3/` that teaches coding agents to download music with the CLI
+- `import --force` overwrites an already saved track list
+
+### Changed
+- `mp3` (including `--covers`) and `covers` exit with code 1 when a track or file fails, instead of 0
+- Playlists are always fetched fresh instead of being cached forever, so newly added tracks are picked up
+
+### Fixed
+- `--album-tag <name>` takes a value and sets the album tag for every source
+- A missing YouTube API key shows where to add it
+- YouTube search errors are reported as quota exceeded only when they are; others show their own reason
+
 ## [1.11.0] - 2026-12-30
 
 ### Added
