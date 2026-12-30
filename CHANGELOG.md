@@ -1,5 +1,22 @@
 # Changelog
 
+## [1.11.0] - 2026-12-30
+
+### Added
+- Apple Music library support: `mp3` accepts a library `.xml` export instead of a URL, and `--playlist <name>` narrows it to one playlist. Tracks are matched on YouTube by artist, title, version and duration, and tagged from the library
+- `failed.txt` in the download folder lists the Apple Music tracks still missing; they are retried on the next run
+- `--covers` flag for `mp3`: adds missing covers to files already downloaded from an Apple Music library
+- `covers <paths...>` command: replaces or adds covers in existing MP3 files using Apple artwork, leaving other tags untouched (`--dry-run` to preview)
+
+### Changed
+- Covers for Spotify and YouTube downloads come from the iTunes Search API first, falling back to the previous image
+- YouTube downloads with more than one track get a track number prefix in their filenames, like Spotify ones
+- Single-track Spotify albums and playlists no longer get a track number prefix
+
+### Fixed
+- MP3 players reporting a wrong duration for tagged files
+- Track names containing `%` are no longer misread by yt-dlp as output template fields
+
 ## [1.10.0] - 2026-12-15
 
 ### Added
