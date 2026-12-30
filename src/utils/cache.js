@@ -14,6 +14,11 @@ function ensureCacheDir() {
   }
 }
 
+/** Playlists change, so they are never cached; tests never cache anything */
+export function isCacheDisabled({ type }, { disableCache } = {}) {
+  return type === "playlist" || process.env.NODE_ENV === "test" || Boolean(disableCache);
+}
+
 /**
  * Get the cache file path for an ID object (YouTube or Spotify)
  *

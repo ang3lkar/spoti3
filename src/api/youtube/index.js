@@ -2,9 +2,8 @@ import axios from "axios";
 import { QuotaExceededError } from "../../domain/errors.js";
 import { logger } from "../../utils/logger.js";
 import { api } from "../../config/index.js";
-import { getCachePath, readCache, writeCache } from "../../utils/cache.js";
-
-const { API_KEY } = api.YOUTUBE;
+import { missingCredentialsHint } from "../../config/env.js";
+import { getCachePath, readCache, writeCache, isCacheDisabled } from "../../utils/cache.js";
 
 const url = "https://www.googleapis.com/youtube/v3/search";
 const playlistUrl = "https://www.googleapis.com/youtube/v3/playlists";
@@ -14,18 +13,35 @@ const searchParams = {
   part: "snippet",
   type: "video",
   videoCategoryId: "10", // Category ID for Music
-  key: API_KEY,
   maxResults: 1,
 };
+
+const QUOTA_REASONS = ["quotaExceeded", "dailyLimitExceeded", "rateLimitExceeded"];
+
+function isQuotaError({ response }) {
+  const errors = response?.data?.error?.errors ?? [];
+  return response?.status === 429 || errors.some((e) => QUOTA_REASONS.includes(e.reason));
+}
+
+function requireApiKey() {
+  if (!api.YOUTUBE.API_KEY) {
+    throw new Error(
+      `YouTube API key not configured (YOUTUBE_API_KEY). ${missingCredentialsHint()}`
+    );
+  }
+  return api.YOUTUBE.API_KEY;
+}
 
 // Function to search for a video on YouTube
 export async function searchYouTube(query) {
   logger.debug(`Searching YouTube for ${query}`);
+  const key = requireApiKey();
 
   try {
     const response = await axios.get(url, {
       params: {
         ...searchParams,
+        key,
         q: query,
       },
     });
@@ -44,7 +60,10 @@ export async function searchYouTube(query) {
       return null;
     }
   } catch (error) {
-    throw new QuotaExceededError(error.message);
+    if (isQuotaError(error)) {
+      throw new QuotaExceededError(error.message);
+    }
+    throw error;
   }
 }
 
@@ -60,7 +79,7 @@ export async function fetchTracks({ youtubeId, options = {} }) {
   logger.debug(`Fetching YouTube ${type} tracks`);
 
   // Check cache first (skip in test environment)
-  const disableCache = process.env.NODE_ENV === "test" || options.disableCache;
+  const disableCache = isCacheDisabled(youtubeId, options);
   if (!disableCache) {
     const cachePath = getCachePath(youtubeId, "tracks");
     const cached = readCache(cachePath);
@@ -70,13 +89,15 @@ export async function fetchTracks({ youtubeId, options = {} }) {
     }
   }
 
+  const key = requireApiKey();
+
   if (type === "playlist") {
     try {
       const response = await axios.get(playlistItemsUrl, {
         params: {
           part: "snippet,contentDetails",
           playlistId: value,
-          key: API_KEY,
+          key,
           maxResults: 50, // YouTube API max per request
         },
       });
@@ -100,7 +121,7 @@ export async function fetchTracks({ youtubeId, options = {} }) {
           params: {
             part: "snippet,contentDetails",
             playlistId: value,
-            key: API_KEY,
+            key,
             maxResults: 50,
             pageToken: nextPageToken,
           },
@@ -132,7 +153,7 @@ export async function fetchTracks({ youtubeId, options = {} }) {
           params: {
             part: "snippet,contentDetails",
             id: value,
-            key: API_KEY,
+            key,
           },
         }
       );
@@ -179,7 +200,7 @@ export async function fetchPlaylistDetails({ youtubeId, options = {} } = {}) {
   logger.debug(`Fetching YouTube ${type} details`);
 
   // Check cache first (skip in test environment)
-  const disableCache = process.env.NODE_ENV === "test" || options.disableCache;
+  const disableCache = isCacheDisabled(youtubeId, options);
   if (!disableCache) {
     const cachePath = getCachePath(youtubeId, "details");
     const cached = readCache(cachePath);
@@ -189,13 +210,15 @@ export async function fetchPlaylistDetails({ youtubeId, options = {} } = {}) {
     }
   }
 
+  const key = requireApiKey();
+
   if (type === "playlist") {
     try {
       const response = await axios.get(playlistUrl, {
         params: {
           part: "snippet,contentDetails",
           id: value,
-          key: API_KEY,
+          key,
         },
       });
 
@@ -234,7 +257,7 @@ export async function fetchPlaylistDetails({ youtubeId, options = {} } = {}) {
           params: {
             part: "snippet,contentDetails",
             id: value,
-            key: API_KEY,
+            key,
           },
         }
       );

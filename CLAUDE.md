@@ -119,7 +119,7 @@ Services support a `mock` option (`options.mock = true`) that swaps in `src/api/
 - **API Rate Limits**: YouTube API has daily quotas (~100 songs/day). Quota exceeded errors are thrown as `QuotaExceededError` (`src/domain/errors.js`) and cause a clean exit.
 - **Signal Handling**: The download loop handles SIGINT (Ctrl+C) gracefully in `src/domain/download/playlist.js`; exits with code 130.
 - **Track Matching**: YouTube search may not always find the exact song. The matching logic is in `src/services/youtube/index.js`.
-- **API Caching**: API responses are cached in `${XDG_CACHE_HOME:-~/.cache}/spoti3` to avoid repeated calls during development.
+- **API Caching**: API responses are cached in `${XDG_CACHE_HOME:-~/.cache}/spoti3` to avoid repeated calls during development. Playlists are never cached.
 - **Spotify Playlists**: Some Spotify-curated playlists may not be downloadable due to API restrictions.
 
 ## Model Assignment

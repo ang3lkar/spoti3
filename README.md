@@ -17,7 +17,6 @@ This tool combines several APIs to achieve seamless playlist downloading:
 - 🔍 Smart YouTube search matching
 - 🎛️ Configurable album tagging
 - 🚀 Fast concurrent downloads
-- 📋 Mock mode for testing without downloading
 
 ## 📋 Requirements
 
@@ -93,6 +92,15 @@ npm run start https://open.spotify.com/playlist/37i9dQZF1DXcBWIGoYBM5M
 
 **Note**: playlists made by Spotify are not always available to download.
 
+### Import a Track List
+
+Save the track list of a Spotify or YouTube URL to a text file in the playlists folder, without downloading audio:
+
+```bash
+spoti3 import <url>
+spoti3 import --force <url>   # overwrite an already saved file
+```
+
 ### Apple Music / iTunes Library
 
 Export your library as XML (Music → File → Library → Export Library...), then:
@@ -133,18 +141,16 @@ Files are matched on their artist and album tags (artist and title when there is
 spoti3 mp3 [options] <playlistUrl>
 
 Options:
-  -m, --mock       Mock mode - show commands without downloading
-  -a, --album-tag  Set custom album name (defaults to playlist name)
-  -f, --force      Force download all tracks (ignore existing files)
-  -h, --help       Show help information
+  -a, --album-tag <name>  Set custom album name (defaults to playlist name)
+  -f, --force             Force download all tracks (ignore existing files)
+  -h, --help              Show help information
 ```
+
+`spoti3 mp3` exits with code 1 if any track failed to download (skipped tracks count as success), 0 otherwise. `--covers` and `spoti3 covers` also exit 1 if a file could not be updated, and `covers` if Apple rate limits it; a cover that is not found is not a failure.
 
 ### Examples
 
 ```bash
-# Mock run to see what would be downloaded
-spoti3 mp3 --mock https://open.spotify.com/playlist/...
-
 # Custom album name
 spoti3 mp3 --album-tag "My Favorite Songs" https://open.spotify.com/playlist/...
 

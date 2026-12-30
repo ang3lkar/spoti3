@@ -39,15 +39,15 @@ export async function run({ url, options: cliOptions = {} }) {
       },
     });
     // Library tracks each carry their own album
-    const album = options.album || (source === "apple" ? undefined : playlist.name);
+    const album = options.albumTag || (source === "apple" ? undefined : playlist.name);
 
     const folderName = options.yolo
       ? playlist.folderName
       : await confirmFolderName(playlist.folderName);
 
     if (options.covers) {
-      await addCovers({ playlist: { ...playlist, folderName }, options });
-      process.exit();
+      const { unreadable } = await addCovers({ playlist: { ...playlist, folderName }, options });
+      process.exit(unreadable > 0 ? 1 : 0);
       return;
     }
     createDownloadFolder(folderName);

@@ -5,10 +5,17 @@ import https from "node:https";
 import fs from "fs";
 import os from "os";
 import path from "path";
+import axios from "axios";
+import MP3Tag from "mp3tag.js";
 import sharp from "sharp";
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), "apple-sources-"));
-Object.assign(process.env, { NODE_ENV: "test", XDG_CACHE_HOME: dir, DOWNLOADS_DIR: dir });
+Object.assign(process.env, {
+  NODE_ENV: "test",
+  XDG_CACHE_HOME: dir,
+  DOWNLOADS_DIR: dir,
+  SPOTIFY_CLIENT_ID: "", SPOTIFY_CLIENT_SECRET: "",
+});
 
 const { downloadTrack } = await import("../download/track.js");
 const { promptForTrackMetadata, remembered } = await import("../download/prompt.js");
@@ -16,6 +23,7 @@ const { createArtworkFinder } = await import("../../services/apple/artwork.js");
 const { createItunesClient } = await import("../../services/apple/itunes.js");
 const { parseTag } = await import("../tag/frames.js");
 const { logger } = await import("../../utils/logger.js");
+const { run } = await import("../index.js");
 
 const image = (background) =>
   sharp({ create: { width: 64, height: 64, channels: 3, background } }).jpeg().toBuffer();
@@ -252,5 +260,41 @@ describe("interactive YouTube covers", () => {
       { custom: Buffer.from(artBytes).equals(OWN), fetched },
       { custom: true, fetched: ["https://custom/img"] }
     );
+  });
+});
+
+describe("album tag of a Spotify download", () => {
+  async function albumAfterRun(options) {
+    const file = path.join(dir, folderName, "Alpha - Song.mp3");
+    fs.writeFileSync(file, Buffer.concat([HEADER, AUDIO]));
+    mock.method(axios, "get", async (url) => ({
+      data: url.endsWith("/tracks")
+        ? { items: [{ track: spotify("Record") }] }
+        : { name: folderName },
+    }));
+    mock.method(process, "exit", () => {});
+    await run({
+      url: "https://open.spotify.com/playlist/abc",
+      options: { yolo: true, findArtwork: apple().finder, ...options },
+    });
+    const tag = new MP3Tag(fs.readFileSync(file));
+    tag.read();
+    return tag.tags.album;
+  }
+
+  it("is the playlist name by default", async () => {
+    // #when
+    const album = await albumAfterRun();
+
+    // #then
+    assert.strictEqual(album, folderName);
+  });
+
+  it("is overridden by albumTag", async () => {
+    // #when
+    const album = await albumAfterRun({ albumTag: "Custom" });
+
+    // #then
+    assert.strictEqual(album, "Custom");
   });
 });

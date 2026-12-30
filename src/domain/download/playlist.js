@@ -138,5 +138,5 @@ export async function downloadTrackList({ playlist, options = {} }) {
   }
 
   printSummary(stats);
-  process.exit();
+  process.exit(stats.failed.length > 0 ? 1 : 0);
 }

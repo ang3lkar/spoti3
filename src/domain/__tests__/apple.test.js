@@ -159,6 +159,27 @@ describe("downloading a library", () => {
     const { TALB, TRCK } = readTags(mp3);
     assert.deepStrictEqual({ TALB, TRCK }, { TALB: "Record", TRCK: "7/12" });
   });
+
+  it("overrides the XML album with albumTag", async () => {
+    // #given
+    const mp3 = path.join(dir, "downloads", "Mine", "Alpha - Song.mp3");
+    const options = {
+      yolo: true,
+      force: true,
+      albumTag: "Custom",
+      findVideo: async () => ({ videoId: "vid" }),
+      findArtwork: async () => null,
+      download: async (name, _videoId, { cwd }) => writeMp3(path.join(cwd, `${name}.mp3`)),
+    };
+    mock.method(process, "exit", () => {});
+
+    // #when
+    await run({ url: file, options });
+    mock.restoreAll();
+
+    // #then
+    assert.strictEqual(readTags(mp3).TALB, "Custom");
+  });
 });
 
 describe("downloadTrack for a library track", () => {

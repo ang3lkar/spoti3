@@ -1,8 +1,10 @@
 import { describe, it, beforeEach, afterEach, after, mock } from "node:test";
 import assert from "node:assert";
+import { spawnSync } from "node:child_process";
 import fs from "fs";
 import os from "os";
 import path from "path";
+import { fileURLToPath } from "url";
 import MP3Tag from "mp3tag.js";
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), "apple-covers-"));
@@ -167,6 +169,52 @@ describe("--covers", () => {
       /--covers only works with an Apple Music library/
     );
   });
+});
+
+describe("--covers exit code", () => {
+  const exitCodes = () => process.exit.mock.calls.map((call) => call.arguments[0]);
+
+  it("is 1 when a file cannot be updated", async () => {
+    // #given: no ID3v2 tag to put the cover in
+    fs.writeFileSync(file("Bare"), AUDIO);
+
+    // #when
+    await covers();
+
+    // #then
+    assert.deepStrictEqual(exitCodes(), [1]);
+  });
+
+  it("is 0 when covers are added, present, not found or not downloaded", async () => {
+    await covers();
+
+    assert.deepStrictEqual(exitCodes(), [0]);
+  });
+});
+
+describe("covers command exit code", () => {
+  const cli = fileURLToPath(new URL("../../cli/index.js", import.meta.url));
+
+  // Neither file gets as far as an Apple lookup
+  for (const [behaviour, bytes, expected] of [
+    ["is 1 when a file fails", Buffer.from([0x49, 0x44, 0x33, 2, 0, 0, 0, 0, 0, 0]), 1],
+    ["is 0 when a file is skipped", AUDIO, 0],
+  ]) {
+    it(behaviour, () => {
+      // #given
+      const target = path.join(folder, "case.mp3");
+      fs.writeFileSync(target, bytes);
+
+      // #when
+      const { status } = spawnSync(process.execPath, [cli, "covers", target], {
+        cwd: dir,
+        env: { ...process.env, XDG_CONFIG_HOME: dir },
+      });
+
+      // #then
+      assert.strictEqual(status, expected);
+    });
+  }
 });
 
 describe("addCover", () => {

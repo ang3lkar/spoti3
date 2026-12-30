@@ -242,3 +242,28 @@ describe("failed.txt", () => {
     assert.deepStrictEqual(files(), ["Alpha - Two.mp3", "failed.txt"]);
   });
 });
+
+describe("exit code of a list download", () => {
+  const exitCodes = () => process.exit.mock.calls.map((call) => call.arguments[0]);
+
+  it("is 1 when one track fails among successes", async () => {
+    // #when
+    await downloadList([track("One"), track("Two"), track("Three")], {
+      findVideo: async (song) => (song.name === "Two" ? noMatch() : { videoId: "vid" }),
+    });
+
+    // #then
+    assert.deepStrictEqual(exitCodes(), [1]);
+  });
+
+  it("is 0 when every track is downloaded or skipped", async () => {
+    // #given
+    fs.writeFileSync(at("Alpha - Two.mp3"), MP3);
+
+    // #when
+    await downloadList([track("One"), track("Two")]);
+
+    // #then
+    assert.deepStrictEqual(exitCodes(), [0]);
+  });
+});

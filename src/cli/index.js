@@ -25,7 +25,8 @@ program
   .command("import")
   .description("Imports a playlist from Spotify")
   .argument("<playlist>", "the Spotify playlist URL")
-  .action(async (playlistUrl) => {
+  .option("-f, --force", "overwrite the saved playlist file")
+  .action(async (playlistUrl, { force }) => {
     try {
       const { value, source } = validateUrl(playlistUrl);
       if (source === "apple") {
@@ -41,7 +42,7 @@ program
         },
       });
 
-      await saveToFile({ playlist, options: {} });
+      await saveToFile({ playlist, options: { force } });
     } catch (err) {
       logger.error(err.message || err);
       if (err.stack) {
@@ -57,7 +58,7 @@ program
   .argument("<url>", "a Spotify/YouTube URL or an Apple Music library .xml file")
   .option("-p, --playlist <name>", "download one playlist of the library .xml file")
   .option(
-    "-a, --album-tag",
+    "-a, --album-tag <name>",
     "set album name in mp3 files, will override default album name"
   )
   .option("-f, --force", "force download of all tracks")
@@ -93,8 +94,8 @@ program
       logger.setVerbose();
     }
     try {
-      const { rateLimited } = await updateCovers({ paths, options: { dryRun: options.dryRun } });
-      process.exit(rateLimited ? 1 : 0);
+      const { stats, rateLimited } = await updateCovers({ paths, options: { dryRun: options.dryRun } });
+      process.exit(rateLimited || stats.failed > 0 ? 1 : 0);
     } catch (err) {
       logger.error(err.message || err);
       process.exit(1);

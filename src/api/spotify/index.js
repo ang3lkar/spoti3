@@ -7,6 +7,7 @@ import {
   readCache,
   writeCache,
   getSpotifySearchCachePath,
+  isCacheDisabled,
 } from "../../utils/cache.js";
 
 const { CLIENT_ID, CLIENT_SECRET, TOKEN_URL, API_BASE_URL } = api.SPOTIFY;
@@ -64,7 +65,7 @@ export async function fetchPlaylistDetails({
   logger.debug(`Fetching ${type} details`);
 
   // Check cache first (skip in test environment)
-  const disableCache = process.env.NODE_ENV === "test" || options.disableCache;
+  const disableCache = isCacheDisabled(spotifyId, options);
   if (!disableCache) {
     const cachePath = getCachePath(spotifyId, "details");
     const cached = readCache(cachePath);
@@ -106,7 +107,7 @@ export async function fetchTracks({ accessToken, spotifyId, options = {} }) {
   const { type, value } = spotifyId;
 
   // Check cache first (skip in test environment)
-  const disableCache = process.env.NODE_ENV === "test" || options.disableCache;
+  const disableCache = isCacheDisabled(spotifyId, options);
   if (!disableCache) {
     const cachePath = getCachePath(spotifyId, "tracks");
     const cached = readCache(cachePath);
